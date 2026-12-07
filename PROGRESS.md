@@ -90,3 +90,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 
 - Final CP-12 source commit: c2dcb91c07e99785b971e7c40b28645689e67556; blob: 68dd32b5ca4de9f849c8629566d88f71e8fde1af.
 - Legacy saved state without a day key is now treated as stale and reset, preventing unknown historical completion flags from carrying into the new daily queue.
+
+
+## 2026-12-07 — CP-13: Log và nhận diện thẻ nhiệm vụ Lazada
+
+- Source: commit `b22a6f0cb84daa96c2bc5880bee9661ab030d307`.
+- Log chính đã loại bỏ dump DOM/HTML, URL nội bộ, thay đổi màn hình, số liệu cuộn và log từng lần cuộn; giới hạn lịch sử 250 dòng.
+- Đồng bộ thẻ nhiệm vụ không còn phụ thuộc hoàn toàn vào từ khóa nhiệm vụ đã biết; số nhiệm vụ mới tính theo khóa duy nhất và không âm.
+- Selector hành động đã bổ sung `.mission-item-btn`.
+- Chưa có build hoặc runtime test. Handler hiện có vẫn giới hạn ở scroll/visit và claim; các loại search/product/video/game/notification chưa được tự động hóa chuyên biệt.
