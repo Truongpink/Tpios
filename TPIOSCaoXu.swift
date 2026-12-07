@@ -1765,7 +1765,27 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 automationStartedAt = Date()
                 appendLog("Đã đủ thời lượng lướt; đang tìm nút Nhận xu: \(taskName)")
             } else {
-                webView.evaluateJavaScript("window.scrollBy({top: Math.max(240, window.innerHeight * 0.72), behavior: 'smooth'});", completionHandler: nil)
+                let taskScrollScript = """
+                (function(){
+                  const root=document.scrollingElement||document.documentElement;
+                  const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&s.display!=='none'&&s.visibility!=='hidden';};
+                  const candidates=Array.from(document.querySelectorAll('body *'))
+                    .filter(e=>visible(e)&&e.scrollHeight-e.clientHeight>40&&e.clientHeight>80&&/(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY));
+                  candidates.sort((a,b)=>(a.clientWidth*a.clientHeight)-(b.clientWidth*b.clientHeight));
+                  const target=candidates[0] || (root.scrollHeight-root.clientHeight>40?root:null);
+                  if(!target)return {state:'no_scroll_container'};
+                  const before=target.scrollTop,max=Math.max(0,target.scrollHeight-target.clientHeight);
+                  target.scrollTop=Math.min(max,before+Math.max(240,target.clientHeight*0.72));
+                  return {state:target.scrollTop>before+2?'moved':'bottom',top:Math.round(target.scrollTop),max:Math.round(max)};
+                })();
+                """
+                webView.evaluateJavaScript(taskScrollScript) { [weak self] result, _ in
+                    guard let self, self.sessionActive, self.automationEnabled else { return }
+                    let state=(result as? [String: Any])?["state"] as? String ?? "unknown"
+                    if state == "no_scroll_container" {
+                        self.appendLog("Trang nhiệm vụ không có vùng cuộn xác định; không cuộn window mù")
+                    }
+                }
             }
         case .returning:
             guard let started = automationStartedAt else { return }
@@ -1815,7 +1835,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                   const cardText=norm(card.innerText||card.textContent);
                   const claim=Array.from(card.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,a,button,[role="button"]'))
                     .some(e=>visible(e)&&(/^nhận(?: xu)?$/.test(norm(e.innerText||e.textContent||e.getAttribute('aria-label')||e.getAttribute('title')))||e.matches('.mission-item-btn-claim')));
-                  const completed=/đã hoàn thành|hoàn thành|đã nhận|nhận thành công|completed|claimed|done/.test(cardText);
+                  const completed=/đã hoàn thành|đã nhận|nhận thành công|completed|claimed/.test(cardText);
                   return {state:claim?'still_claimable':(completed?'completed':'unverified')};
                 })();
                 """
