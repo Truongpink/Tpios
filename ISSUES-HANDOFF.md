@@ -85,3 +85,12 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Lifecycle: foreground observer restarts when app becomes active. Automation is intentionally not auto-resumed after interruption. No guarantee is made that tasks continue while iOS backgrounds or terminates the process.
 - Build/Actions/device tests: NOT RUN. User must run their workflow and test the installed build.
 - Next: install/test this commit; capture the new Vùng cuộn nhiệm vụ metrics and task-list logs; verify actual list traversal, check-in, task open/return, claim/OK, daily rollover, and duplicate prevention. Add handlers only for task types whose real DOM/actions and completion criteria are observed.
+
+
+### CP-12 follow-up — 2026-12-07
+
+- Latest source commit: 4815b304722b3c331057c12eafe3f90281cc6be6.
+- Latest source blob: 63897386ffeb45d563c346501c310d074380208a.
+- Scroll diagnostics now include clientHeight and scrollHeight, and can identify the document root as the fallback only when the Điểm danh control is not visible.
+- If no safe scroller is found or a candidate does not move, automation is paused and explicitly reports that end-of-list was not confirmed.
+- Task completion logs no longer describe task completion as a coin claim. The claim scan remains a separate step.
