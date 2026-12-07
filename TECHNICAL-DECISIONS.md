@@ -117,3 +117,13 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Decision: navigate to the persisted, sanitized mission-list URL first. If no valid distinct URL exists, use a unique visible DOM control click. Do not use a fixed-coordinate HID tap to open the mission list.
 - Confirmation: continue observing the WebView and accept the transition only after visible `.mission-item-center` cards are detected.
 - Consequence: the saved URL must have been captured from a verified mission-list page; live navigation still requires device testing.
+
+### TD-014 — Chỉ kích hoạt control Kiếm thêm đã nhận diện theo nhãn và semantics
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: source dùng `.lazcoins-check-in-date` làm điểm click; fallback có thể gọi click trên một div không có semantics tương tác. Log runtime ghi nhận click DOM (div) nhưng danh sách không mở.
+- Evidence: source history commit `0c45a6814f0e5553239a4502f703f2b2678884d6` cho thấy nhận diện trước đó dựa trên nhãn “Kiếm thêm” / “Kiếm thêm xu”; source hiện tại và log người dùng cho thấy nhánh date-card/div không xác nhận được điều hướng.
+- Decision: tìm nhãn Kiếm thêm chính xác, chọn ancestor có semantics tương tác; ưu tiên href Lazada hợp lệ nếu tồn tại. Không click div chung. Chỉ xác nhận khi `.mission-item-center` xuất hiện.
+- URL list đã xác nhận được lưu thêm ở dạng đầy đủ, giữ query string và bỏ fragment; giữ trường path cũ để tương thích dữ liệu đã lưu.
+- Affected file: `TPIOSCaoXu.swift`.
+- Consequence: nếu DOM hiện tại không cung cấp nhãn/ancestor tương tác hoặc href, hệ thống sẽ không click mù; cần runtime DOM evidence để bổ sung selector chính xác.
