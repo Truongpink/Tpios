@@ -171,3 +171,9 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Giới hạn còn lại: các loại nhiệm vụ search/product/video/game/notification chưa có handler riêng; code hiện chỉ xử lý loại cuộn/lướt tổng quát và claim. Không tuyên bố tự động hoàn tất mọi loại nhiệm vụ.
 - Giới hạn iOS: khi app vào nền hoặc bị hệ thống kết thúc, không thể bảo đảm timer/WebView automation tiếp tục chạy. Người dùng cần mở lại app và bấm Bắt đầu/Tiếp tục để chạy automation.
 - Kết luận: đây là checkpoint IMPLEMENTED, chưa VERIFIED. Phần cuộn danh sách vẫn cần kiểm thử runtime trước khi đánh dấu hoàn thành.
+
+
+- CP-12 follow-up source commit: 4815b304722b3c331057c12eafe3f90281cc6be6; source blob: 63897386ffeb45d563c346501c310d074380208a.
+- Bổ sung log scrollHeight/clientHeight và nhận diện cả document scroll fallback khi nút Điểm danh không còn hiển thị.
+- Khi không tìm thấy vùng cuộn hoặc vùng cuộn không di chuyển, automation chuyển sang tạm dừng an toàn; không coi đó là đã hết nhiệm vụ.
+- Chỉnh log xác minh hoàn thành để không nhầm lẫn bước hoàn thành nhiệm vụ với bước bấm Nhận xu.
