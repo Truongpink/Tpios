@@ -380,7 +380,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
         logs.append("[\(formatter.string(from: Date()))] \(message)")
-        if logs.count > 500 { logs.removeFirst(logs.count - 500) }
+        if logs.count > 250 { logs.removeFirst(logs.count - 250) }
         saveState()
         refreshLog()
     }
@@ -435,7 +435,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         checkInTapStartedAt = nil
         lastAutomationLogIndex = nil
         didLogObserverDiagnostics = false
-        appendLog("Bật tự động Cào xu; xử lý nhiệm vụ theo danh sách Lazada")
+        appendLog("BẮT ĐẦU · Tự động xử lý nhiệm vụ Lazada")
         startObserver()
         refresh()
     }
@@ -503,9 +503,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
         if !didLogObserverDiagnostics {
             didLogObserverDiagnostics = true
-            let windowName = root.window.map { NSStringFromClass(type(of: $0)) } ?? "none"
-            let rootName = NSStringFromClass(type(of: root))
-            appendLog("Chẩn đoán: app=\(bundleID) window=\(windowName) root=\(rootName) nativeViews=\(nativeViewCount) accessibility=\(accessibilityCount) webViews=\(webViews.count) Lazada=\(isLazadaTarget ? "yes" : "no")")
         }
 
         // Không đọc nội dung app khác: Cào xu chỉ hoạt động trong tiến trình Lazada
@@ -515,12 +512,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         guard let webView = lazadaWebView else {
             processObservedLines(lines, pageURL: pageURL)
             if isLazadaProcess {
-                let diagnostic = nativeDiagnostic(in: root)
-                let signature = String(diagnostic.hashValue)
-                if !diagnostic.isEmpty, signature != lastNativeDiagnosticSignature {
-                    lastNativeDiagnosticSignature = signature
-                    appendLog("Native UI: " + diagnostic)
-                }
+                // Không đưa dump giao diện native vào log người dùng.
                 driveNativeAutomation(in: root)
             }
             return
@@ -599,7 +591,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               if (parent.querySelectorAll('.mission-item-center').length > 1) break;
               container = parent;
             }
-            const controls = Array.from(container.querySelectorAll('a,button,[role="button"],[tabindex],[onclick],.mission-item-btn-go'))
+            const controls = Array.from(container.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,.mission-item-btn,a,button,[role="button"],[tabindex],[onclick]'))
               .filter(e => visible(e) && !e.contains(card) && !card.contains(e))
               .map(e => {
                 const tag = e.tagName.toLowerCase();
@@ -704,10 +696,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 for tap in manualTaps {
                     let kind = tap["kind"] as? String ?? "Nút mục tiêu"
                     let label = tap["label"] as? String ?? ""
-                    let chain = tap["chain"] as? String ?? ""
-                    let html = tap["html"] as? String ?? ""
-                    let href = tap["href"] as? String ?? ""
-                    self.appendLog("[CHẠM TAY] \(kind) · nhãn=\(label) · DOM=\(chain) · href=\(href) · HTML=\(html)")
+                    self.appendLog("THAO TÁC THỦ CÔNG · \(kind)\(label.isEmpty ? "" : ": " + label)")
                 }
                 if let webLines = payload["lines"] as? [String] {
                     lines.append(contentsOf: webLines)
@@ -723,9 +712,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     let signature = "\(found)|\(top)|\(max)|\(target)"
                     if signature != self.lastMissionScrollSignature {
                         self.lastMissionScrollSignature = signature
-                        let clientHeight = scroll["clientHeight"] as? Int ?? 0
-                        let scrollHeight = scroll["scrollHeight"] as? Int ?? 0
-                        self.appendLog("Vùng cuộn nhiệm vụ: \(target) · top=\(top)/\(max) · client=\(clientHeight) · height=\(scrollHeight) · found=\(found)")
                     }
                 }
                 let hasOpenMissionsControl = payload["hasOpenMissionsControl"] as? Bool ?? false
@@ -755,10 +741,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 }
                 let diagnostic = diagnosticParts.joined(separator: " ## ")
                 let diagnosticSignature = String(diagnostic.hashValue)
-                if !diagnostic.isEmpty, diagnosticSignature != self.lastDOMDiagnosticSignature {
+                if !diagnostic.isEmpty {
                     self.lastDOMDiagnosticSignature = diagnosticSignature
-                    let clipped = String(diagnostic.prefix(hasMissionsPage ? 120 : 600))
-                    self.appendLog(hasMissionsPage ? clipped : "DOM trang nhiệm vụ: \(clipped)")
                 }
                 self.captureLazadaPageURLs(
                     pageURL: pageURL,
@@ -810,18 +794,18 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             missionEntryTapAttempts = 0
             missionEntryTapFailureLogged = false
             changed = true
-            appendLog("Đã xác nhận và lưu URL trang Điểm danh nhận xu: \(pageURL)")
+            // URL được lưu nội bộ.
         }
 
         if hasMissionsPage, missionsPageURL != pageURL {
             missionsPageURL = pageURL
             changed = true
             lastMissionEntryPromptURL = nil
-            appendLog("Đã xác nhận và lưu URL trang Kiếm thêm (có thẻ nhiệm vụ): \(pageURL)")
+            // URL được lưu nội bộ.
         } else if hasOpenMissionsControl, missionsPageURL == nil,
                   lastMissionEntryPromptURL != pageURL {
             lastMissionEntryPromptURL = pageURL
-            appendLog("Đã thấy nút mở Kiếm thêm; đang chờ danh sách .mission-item-center tải xong")
+            // Chờ danh sách tải, không ghi trạng thái lặp.
         }
 
         if hasMissionsPage {
@@ -1026,7 +1010,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         })
         for raw in rawNames {
             let name = normalizedTaskText(raw)
-            guard isLikelyTaskName(name) else { continue }
+            guard isValidMissionCardTitle(name) else { continue }
             let key = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
             if seen.insert(key).inserted { names.append(name) }
         }
@@ -1061,7 +1045,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         taskURLs.indices.contains(index) ? taskURLs[index] : "",
                         attemptedTaskIndices.contains(index))
         }
-        let previousCount = taskNames.count
+        let previousKeys = Set(taskNames.map {
+            normalizedTaskText($0).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+        })
         let changed = names != taskNames
         collectedMissionNames = names
         taskNames = names
@@ -1090,7 +1076,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             bottomScanCount = 0
             lastMissionScrollSignature = nil
             resetAutomationPosition()
-            appendLog("Đã bổ sung nhiệm vụ từ Lazada: tổng \(names.count), mới \(names.count - previousCount)")
+            let addedCount = names.filter {
+                let key = normalizedTaskText($0).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+                return !previousKeys.contains(key)
+            }.count
+            appendLog("ĐỒNG BỘ · \(names.count) nhiệm vụ · mới \(addedCount)")
             saveObservedTasks()
         } else {
             refresh()
@@ -1377,7 +1367,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                   if(parent.querySelectorAll('.mission-item-center').length>1)break;
                   container=parent;
                 }
-                const controls=Array.from(container.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,a,button,[role="button"],[tabindex],[onclick]'))
+                const controls=Array.from(container.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,.mission-item-btn,a,button,[role="button"],[tabindex],[onclick]'))
                   .filter(e=>!e.contains(card)&&!card.contains(e));
                 for(const control of controls){
                   const label=norm(control.innerText||control.textContent||control.getAttribute('aria-label')||control.getAttribute('title'));
@@ -1400,7 +1390,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     self.lastClaimScanSignature = signature
                     let count = payload["cards"] as? Int ?? 0
                     let controls = (payload["controls"] as? [String] ?? []).joined(separator: " | ")
-                    self.appendLog("Quét nút Nhận: thẻ=\(count) · nút cạnh thẻ=\(controls.isEmpty ? "không thấy" : controls)")
+                    // Không có nút Nhận là bình thường, không ghi log mỗi vòng quét.
                     self.driveAutomation(in: webView)
                     return
                 }
@@ -1503,8 +1493,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         self.lastClaimScanSignature = nil
                         self.lastBottomScanSignature = nil
                         self.bottomScanCount = 0
-                        let target = (result as? [String: Any])?["target"] as? String ?? "vùng cuộn"
-                        self.appendLog("Đã cuộn " + target + "; tiếp tục quét nhiệm vụ")
                     } else if state == "end" {
                         let signature = (result as? [String: Any])?["signature"] as? String ?? "empty"
                         if signature == self.lastBottomScanSignature {
@@ -1516,8 +1504,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         if self.bottomScanCount >= 3 {
                             self.lastAutomationLogIndex = -7
                             self.appendLog("Đã xác nhận cuối danh sách qua 3 lần quét ổn định; không còn vùng cuộn hoặc thẻ mới")
-                        } else {
-                            self.appendLog("Đã tới đáy tạm thời; chờ Lazada tải thêm rồi kiểm tra lại")
                         }
                     } else if state == "no_mission_cards" || state == "no_mission_scroller" {
                         self.lastAutomationLogIndex = -7
@@ -1605,7 +1591,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 container = card;
                 for (let depth = 0; container && depth < 5; depth++, container = container.parentElement) {
                   if (container.querySelectorAll('.mission-item-center').length > 1) break;
-                  const actions = Array.from(container.querySelectorAll('.mission-item-btn-claim,a,button,[role="button"],[onclick],.mission-item-btn-go'))
+                  const actions = Array.from(container.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,.mission-item-btn,a,button,[role="button"],[onclick]'))
                     .filter(e => visible(e) && !e.contains(card));
                   const action = actions.find(e => /^nhận(?: xu)?$|làm ngay|thực hiện|đi ngay|xem ngay|tham gia|bắt đầu|tìm kiếm|đi xem|khám phá/i.test(norm(e.innerText || e.textContent)));
                   if (action) return center(action);
@@ -1658,7 +1644,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         self.automationStartedAt = nil
                         self.automationPhase = .selecting
                         self.lastAutomationLogIndex = nil
-                        self.appendLog("Bỏ qua nhiệm vụ \(self.missionKind(for: taskName)) chưa có bộ xử lý riêng; tiếp tục tìm nhiệm vụ hỗ trợ")
+                        self.appendLog("CHƯA HỖ TRỢ · Loại \(self.missionKind(for: clickedTaskName)) chưa có handler: \(clickedTaskName)")
                         return
                     }
                     let webPoint = CGPoint(x: x, y: y)
@@ -1714,10 +1700,10 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                             self.automationTaskIndex = nil
                             self.automationStartedAt = nil
                             self.automationPhase = .selecting
-                            self.appendLog("Chưa nhận diện được thẻ nhiệm vụ; sẽ thử lại (\(failures)/3): " + taskName)
+                            // Chỉ ghi nhận khi hết lượt thử.
                             return
                         }
-                        self.appendLog("Đã thử nhận diện 3 lần nhưng chưa thấy thẻ; tạm bỏ qua để tiếp tục quét/cuộn: " + taskName)
+                        self.appendLog("KHÔNG THỰC HIỆN · Không tìm thấy đúng thẻ sau 3 lần thử: " + taskName)
                     } else if let error {
                         self.appendLog("Không thực hiện được nhiệm vụ do lỗi WebView: " + error.localizedDescription)
                     }
@@ -2115,6 +2101,19 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         return text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
     }
 
+    private func isValidMissionCardTitle(_ raw: String) -> Bool {
+        let name = normalizedTaskText(raw)
+        let lower = name.lowercased()
+        guard name.count >= 12, name.count <= 140 else { return false }
+        let excluded: Set<String> = [
+            "nhiệm vụ hôm nay", "nhiệm vụ", "tìm kiếm", "đánh giá",
+            "thêm vào giỏ", "check-in ngay", "nhận xu", "thực hiện", "làm ngay"
+        ]
+        if excluded.contains(lower) { return false }
+        let metadata = #"^\d+[\d.,]*\s*[kmb]?\s*\+?\s*(đánh giá|người theo dõi|lượt theo dõi|reviews?|followers?)"#
+        return lower.range(of: metadata, options: .regularExpression) == nil
+    }
+
     private func isLikelyTaskName(_ raw: String) -> Bool {
         let name = normalizedTaskText(raw)
         let lower = name.lowercased()
@@ -2165,10 +2164,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             if let pageURL, !observedPageURLs.contains(pageURL) {
                 observedPageURLs.append(pageURL)
                 if observedPageURLs.count > 100 { observedPageURLs.removeFirst(observedPageURLs.count - 100) }
-                appendLog("Đã lưu URL trang Lazada: \(pageURL)")
             }
-            let pageDescription = pageURL ?? "URL chưa đọc được"
-            appendLog("Màn hình thay đổi: \(pageDescription) · text=\(uniqueLines.count) · ứng viên nhiệm vụ=\(candidateNames.count)")
         }
 
         let doneWords = [
@@ -2193,9 +2189,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 taskDetails.append("")
                 taskURLs.append("")
                 changed = true
-                if !automationEnabled {
-                    appendLog("Nhận diện nhiệm vụ trên màn hình: \(name)")
-                }
+                // Tổng số nhiệm vụ được ghi ở log đồng bộ.
             }
 
             if let index = taskNames.firstIndex(where: {
@@ -2212,16 +2206,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 if !detail.isEmpty && taskDetails[index] != detail {
                     taskDetails[index] = detail
                     changed = true
-                    if !automationEnabled {
-                        appendLog("Đã lưu hướng dẫn cho nhiệm vụ: \(name)")
-                    }
+                    // Lưu hướng dẫn nội bộ.
                 }
                 if candidateNames.count == 1, let pageURL, taskURLs[index] != pageURL {
                     taskURLs[index] = pageURL
                     changed = true
-                    if !automationEnabled {
-                        appendLog("Đã gắn URL trang nhiệm vụ: \(name) → \(pageURL)")
-                    }
+                    // Lưu URL nội bộ.
                 }
             }
 
