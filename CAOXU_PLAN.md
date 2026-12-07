@@ -194,3 +194,5 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - NOT TESTED: Swift build, workflow, cài đặt và DOM Lazada runtime.
 - COVERAGE LIMIT: handler thực thi vẫn chỉ có luồng scroll/visit và claim; search/product/video/game/notification vẫn chưa có handler chuyên biệt. Việc mở rộng selector chưa chứng minh click thành công trên mọi mẫu thẻ.
 - Next: người dùng chạy workflow và test trên iPhone; gửi log mới nếu nhiệm vụ vẫn không tìm được nút. Log kỹ thuật chi tiết cần được bật có mục tiêu theo lỗi, không trộn vào log chính.
+
+- CP-13 source follow-up: commit `9769120e40fe6028ff5636bbb02492ad4b3b93c2`; source blob `c763bee847f6d6f1e9af16c756c752612d0e8e16`. Removed the remaining verbose Kiếm thêm tap-geometry dump from the user-facing log.
