@@ -764,8 +764,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     pageURL: pageURL,
                     hasMissionsPage: hasMissionsPage,
                     hasCheckInCard: hasCheckInCard,
-                    hasOpenMissionsControl: hasOpenMissionsControl,
-                    entryPoint: payload["missionEntryPoint"] as? [String: Any]
+                    hasOpenMissionsControl: hasOpenMissionsControl
                 )
             } else if let webLines = result as? [String] {
                 lines.append(contentsOf: webLines)
@@ -875,7 +874,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
     private func tapMissionEntryIfNeeded(in webView: WKWebView, pageURL: String?,
                                          hasMissionsPage: Bool, hasCheckInCard: Bool,
-                                         hasOpenMissionsControl: Bool, entryPoint: [String: Any]?) {
+                                         hasOpenMissionsControl: Bool) {
         guard sessionActive, automationEnabled, !hasMissionsPage,
               let pageURL, pageURL == checkInPageURL,
               hasCheckInCard else { return }
@@ -883,7 +882,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         if let notBefore = missionEntryNotBefore {
             guard Date() >= notBefore else { return }
             missionEntryNotBefore = nil
-            appendLog("Kiếm thêm: đã chờ 2 giây sau khi bắt đầu; chuẩn bị mở danh sách")
+            appendLog("Kiếm thêm: đã chờ 2 giây; bắt đầu mở danh sách")
         }
 
         if lastMissionEntryTapURL == pageURL {
@@ -892,85 +891,77 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             guard missionEntryTapAttempts < 3 else {
                 if !missionEntryTapFailureLogged {
                     missionEntryTapFailureLogged = true
-                    appendLog("Kiếm thêm: Lazada chưa xác nhận danh sách sau 3 lần thử; dừng thử tự động")
+                    appendLog("Kiếm thêm: chưa xác nhận được danh sách sau 3 lần mở; dừng thử")
                 }
                 return
             }
-            missionEntryTapStartedAt = Date()
-            appendLog("Kiếm thêm: chưa thấy danh sách sau 20 giây; thử lần \(missionEntryTapAttempts + 1)/3")
+            appendLog("Kiếm thêm: lần mở trước chưa thành công; thử lại lần \(missionEntryTapAttempts + 1)/3")
         } else {
             missionEntryTapAttempts = 0
             missionEntryTapFailureLogged = false
         }
 
-        // Ưu tiên chạm nút DOM như trước; nếu nút không còn được render,
-        // dùng URL đã được xác nhận từ trang có .mission-item-center.
-        guard hasOpenMissionsControl, let entryPoint,
-              (entryPoint["count"] as? Int) == 1,
-              let x = entryPoint["x"] as? Double,
-              let y = entryPoint["y"] as? Double else {
-            let count = entryPoint?["count"] as? Int ?? 0
-            if let listURL = missionsPageURL.flatMap(URL.init(string:)),
-               sanitizedPageURL(listURL) != nil,
-               sanitizedPageURL(listURL) != pageURL {
-                lastMissionEntryTapURL = pageURL
-                missionEntryTapStartedAt = Date()
-                missionEntryTapAttempts += 1
-                appendLog("Kiếm thêm: không tìm thấy nút DOM duy nhất (khớp=\(count)); mở URL danh sách đã xác nhận")
-                webView.load(URLRequest(url: listURL))
-                return
-            }
-            if lastMissionEntryPromptURL != pageURL {
-                lastMissionEntryPromptURL = pageURL
-                appendLog("Kiếm thêm: không có nút DOM duy nhất (khớp=\(count)) và chưa có URL danh sách hợp lệ")
-            }
+        // URL này chỉ được lưu sau khi observer xác nhận trang có .mission-item-center.
+        // Ưu tiên điều hướng trực tiếp, không gửi HID vào tọa độ WebKit scroll view.
+        if let listURL = missionsPageURL.flatMap(URL.init(string:)),
+           let verifiedListURL = sanitizedPageURL(listURL),
+           verifiedListURL != pageURL {
+            lastMissionEntryTapURL = pageURL
+            missionEntryTapStartedAt = Date()
+            missionEntryTapAttempts += 1
+            appendLog("Kiếm thêm: mở URL danh sách đã xác nhận")
+            webView.load(URLRequest(url: listURL))
             return
         }
-        guard let window = webView.window else {
-            appendLog("Kiếm thêm: WebView chưa gắn với UIWindow; không thể xác định tọa độ chạm")
-            return
-        }
-        guard TPIOSAutoClickEngine.backendAvailable() else {
+
+        // Chỉ khi chưa có URL danh sách đã xác nhận mới kích hoạt control qua DOM.
+        guard hasOpenMissionsControl else {
             if lastMissionEntryPromptURL != pageURL {
                 lastMissionEntryPromptURL = pageURL
-                appendLog("Kiếm thêm: HID backend chưa sẵn sàng; chưa thể tự chạm")
+                appendLog("Kiếm thêm: chưa có URL danh sách và không thấy nút DOM; cần xác nhận lại trang")
             }
             return
         }
 
-        let webPoint = CGPoint(x: x, y: y)
-        guard webView.bounds.insetBy(dx: 1, dy: 1).contains(webPoint) else {
-            appendLog("Kiếm thêm: tọa độ nút nằm ngoài WebView; không chạm")
-            return
-        }
-
-        let windowPoint = webView.convert(webPoint, to: window)
-        guard window.bounds.insetBy(dx: 1, dy: 1).contains(windowPoint) else {
-            appendLog("Kiếm thêm: tọa độ sau convert nằm ngoài cửa sổ app; không gửi touch")
-            return
-        }
+        let script = """
+        (() => {
+          const visible = e => {
+            if (!e) return false;
+            const r = e.getBoundingClientRect(), s = getComputedStyle(e);
+            return r.width > 0 && r.height > 0 &&
+              r.bottom > 0 && r.right > 0 &&
+              r.top < innerHeight && r.left < innerWidth &&
+              s.display !== 'none' && s.visibility !== 'hidden';
+          };
+          const controls = Array.from(document.querySelectorAll('.lazcoins-check-in-date')).filter(visible);
+          if (controls.length !== 1) return {clicked:false,count:controls.length};
+          const control = controls[0];
+          const target = control.closest('a[href],button,[role="button"],[onclick]') || control;
+          target.click();
+          return {
+            clicked:true,
+            count:1,
+            target:target.tagName.toLowerCase(),
+            href:target.getAttribute('href') || target.closest('a')?.getAttribute('href') || ''
+          };
+        })();
+        """
 
         lastMissionEntryTapURL = pageURL
         missionEntryTapStartedAt = Date()
         missionEntryTapAttempts += 1
-
-        webView.evaluateJavaScript("window.__tpiAutoTouchUntil = Date.now() + 1500")
-        guard TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: true) else {
-            appendLog("Kiếm thêm: HID DOWN lỗi · \(TPIOSAutoClickEngine.lastDiagnostic())")
-            return
-        }
-        appendLog("Kiếm thêm: HID DOWN · \(TPIOSAutoClickEngine.lastDiagnostic())")
-
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            let released = TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: false)
-            guard let self else { return }
-            guard released else {
-                self.appendLog("Kiếm thêm: HID UP lỗi · \(TPIOSAutoClickEngine.lastDiagnostic()); tạm dừng tự động")
-                self.automationEnabled = false
-                self.automationPhase = .selecting
-                return
+        webView.evaluateJavaScript(script) { [weak self] result, error in
+            guard let self, self.sessionActive, self.automationEnabled else { return }
+            let payload = result as? [String: Any]
+            let clicked = payload?["clicked"] as? Bool ?? false
+            if clicked {
+                let target = payload?["target"] as? String ?? "DOM"
+                self.appendLog("Kiếm thêm: đã kích hoạt click DOM (\(target)); chờ xác nhận danh sách")
+            } else {
+                let count = payload?["count"] as? Int ?? 0
+                let detail = error?.localizedDescription ?? "khớp=\(count)"
+                self.appendLog("Kiếm thêm: DOM không click được nút mở danh sách (\(detail))")
             }
-            self.appendLog("Kiếm thêm: đã gửi HID UP; chờ Lazada mở danh sách nhiệm vụ")
         }
     }
 
