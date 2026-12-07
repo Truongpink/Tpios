@@ -35,6 +35,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private var observedPageURLs: [String] = []
     private var checkInPageURL: String?
     private var missionsPageURL: String?
+    private var missionsPageNavigationURL: String?
     private var lastMissionEntryPromptURL: String?
     private var lastMissionEntryTapURL: String?
     private var missionEntryTapStartedAt: Date?
@@ -308,6 +309,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             observedPageURLs = state["pageURLs"] as? [String] ?? []
             checkInPageURL = state["checkInPageURL"] as? String
             missionsPageURL = state["missionsPageURL"] as? String
+            missionsPageNavigationURL = state["missionsPageNavigationURL"] as? String
         }
         if completedTasks.count < taskNames.count {
             completedTasks.append(contentsOf: repeatElement(false, count: taskNames.count - completedTasks.count))
@@ -368,6 +370,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             "pageURLs": observedPageURLs,
             "checkInPageURL": checkInPageURL ?? "",
             "missionsPageURL": missionsPageURL ?? "",
+            "missionsPageNavigationURL": missionsPageNavigationURL ?? "",
             "missionDayKey": missionDayKey.isEmpty ? stateDayKey() : missionDayKey
         ]
         if let data = try? JSONSerialization.data(withJSONObject: state) {
@@ -641,6 +644,35 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             .filter(t => t.length >= 8 && t.length <= 180).slice(0, 12);
           const headings = Array.from(document.querySelectorAll('h1,h2,h3,[role="heading"]'))
             .filter(visible).map(e => compact(e.innerText || e.textContent)).filter(Boolean).slice(0, 8);
+          const missionEntryPoint = (() => {
+            const labels = Array.from(document.querySelectorAll('body *')).filter(e => {
+              if (!visible(e)) return false;
+              const label = normTap(e.innerText || e.textContent ||
+                e.getAttribute('aria-label') || e.getAttribute('title'));
+              return label === 'kiếm thêm' || label === 'kiếm thêm xu';
+            });
+            const targets = [];
+            for (const node of labels) {
+              let target = null;
+              for (let current = node, depth = 0; current && depth < 7; current = current.parentElement, depth++) {
+                if (current.matches('a[href],button,[role="button"],[onclick],[tabindex],[class*="button"],[class*="-btn"]')) {
+                  target = current;
+                  break;
+                }
+              }
+              if (target && !targets.includes(target)) targets.push(target);
+            }
+            if (targets.length !== 1) return {count: targets.length, labels: labels.length};
+            const target = targets[0];
+            const link = target.matches('a[href]') ? target : target.closest('a[href]');
+            return {
+              count: 1,
+              label: normTap(target.innerText || target.textContent).slice(0, 50),
+              tag: target.tagName.toLowerCase(),
+              className: typeof target.className === 'string' ? target.className.slice(0, 140) : '',
+              href: link ? link.href : ''
+            };
+          })();
           return {
             manualTargetTaps: manualTargetTaps,
             pageTitle: compact(document.title),
@@ -669,22 +701,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 (/điểm danh/i.test(bodyText) && /nhận xu/i.test(bodyText));
             })(),
             hasMissionsPage: Array.from(document.querySelectorAll('.mission-item-center')).some(visible),
-            hasOpenMissionsControl: Array.from(document.querySelectorAll('.lazcoins-check-in-date')).some(visible),
-            missionEntryPoint: (() => {
-              const controls = Array.from(document.querySelectorAll('.lazcoins-check-in-date')).filter(visible);
-              if (controls.length !== 1) return {count: controls.length};
-              const control = controls[0];
-              const r = control.getBoundingClientRect();
-              const x = r.left + r.width / 2, y = r.top + r.height / 2;
-              const hit = document.elementFromPoint(x, y);
-              return {
-                count: 1, x: x, y: y,
-                labelTag: control.tagName.toLowerCase(),
-                hitTag: hit ? hit.tagName.toLowerCase() : '',
-                hitClass: hit && typeof hit.className === 'string' ? hit.className.split(/\\s+/).slice(0, 3).join('.') : '',
-                clickableTag: control.tagName.toLowerCase()
-              };
-            })(),
+            hasOpenMissionsControl: missionEntryPoint.count === 1,
+            missionEntryPoint: missionEntryPoint,
           };
         })();
         """
@@ -746,6 +764,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 }
                 self.captureLazadaPageURLs(
                     pageURL: pageURL,
+                    navigationURL: webView.url?.absoluteString,
                     hasCheckInCard: hasCheckInCard,
                     hasMissionsPage: hasMissionsPage,
                     hasOpenMissionsControl: hasOpenMissionsControl
@@ -764,7 +783,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     pageURL: pageURL,
                     hasMissionsPage: hasMissionsPage,
                     hasCheckInCard: hasCheckInCard,
-                    hasOpenMissionsControl: hasOpenMissionsControl
+                    hasOpenMissionsControl: hasOpenMissionsControl,
+                    entryPoint: payload["missionEntryPoint"] as? [String: Any]
                 )
             } else if let webLines = result as? [String] {
                 lines.append(contentsOf: webLines)
@@ -779,7 +799,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         }
     }
 
-    private func captureLazadaPageURLs(pageURL: String?, hasCheckInCard: Bool,
+    private func captureLazadaPageURLs(pageURL: String?, navigationURL: String?, hasCheckInCard: Bool,
                                         hasMissionsPage: Bool, hasOpenMissionsControl: Bool) {
         guard let pageURL else { return }
         var changed = false
@@ -796,11 +816,18 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             // URL được lưu nội bộ.
         }
 
-        if hasMissionsPage, missionsPageURL != pageURL {
-            missionsPageURL = pageURL
-            changed = true
-            lastMissionEntryPromptURL = nil
-            // URL được lưu nội bộ.
+        if hasMissionsPage {
+            if missionsPageURL != pageURL {
+                missionsPageURL = pageURL
+                changed = true
+                lastMissionEntryPromptURL = nil
+            }
+            if let navigation = validatedLazadaNavigationURL(navigationURL)?.absoluteString,
+               missionsPageNavigationURL != navigation {
+                missionsPageNavigationURL = navigation
+                changed = true
+            }
+            // Chỉ lưu URL đầy đủ khi DOM đã xác nhận có thẻ nhiệm vụ.
         } else if hasOpenMissionsControl, missionsPageURL == nil,
                   lastMissionEntryPromptURL != pageURL {
             lastMissionEntryPromptURL = pageURL
@@ -874,7 +901,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
     private func tapMissionEntryIfNeeded(in webView: WKWebView, pageURL: String?,
                                          hasMissionsPage: Bool, hasCheckInCard: Bool,
-                                         hasOpenMissionsControl: Bool) {
+                                         hasOpenMissionsControl: Bool, entryPoint: [String: Any]?) {
         guard sessionActive, automationEnabled, !hasMissionsPage,
               let pageURL, pageURL == checkInPageURL,
               hasCheckInCard else { return }
@@ -903,47 +930,73 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
         // URL này chỉ được lưu sau khi observer xác nhận trang có .mission-item-center.
         // Ưu tiên điều hướng trực tiếp, không gửi HID vào tọa độ WebKit scroll view.
-        if let listURL = missionsPageURL.flatMap(URL.init(string:)),
-           let verifiedListURL = sanitizedPageURL(listURL),
-           verifiedListURL != pageURL {
+        if let listURL = validatedLazadaNavigationURL(missionsPageNavigationURL),
+           validatedLazadaNavigationURL(webView.url?.absoluteString)?.absoluteString != listURL.absoluteString {
             lastMissionEntryTapURL = pageURL
             missionEntryTapStartedAt = Date()
             missionEntryTapAttempts += 1
-            appendLog("Kiếm thêm: mở URL danh sách đã xác nhận")
+            appendLog("Kiếm thêm: mở URL điều hướng đã xác nhận từ danh sách")
             webView.load(URLRequest(url: listURL))
             return
         }
 
-        // Chỉ khi chưa có URL danh sách đã xác nhận mới kích hoạt control qua DOM.
-        guard hasOpenMissionsControl else {
+        if let listURL = missionsPageURL.flatMap(URL.init(string:)),
+           sanitizedPageURL(listURL) != nil, sanitizedPageURL(listURL) != pageURL {
+            lastMissionEntryTapURL = pageURL
+            missionEntryTapStartedAt = Date()
+            missionEntryTapAttempts += 1
+            appendLog("Kiếm thêm: mở URL danh sách cũ đã xác nhận")
+            webView.load(URLRequest(url: listURL))
+            return
+        }
+
+        guard hasOpenMissionsControl, let entryPoint,
+              (entryPoint["count"] as? Int) == 1 else {
             if lastMissionEntryPromptURL != pageURL {
                 lastMissionEntryPromptURL = pageURL
-                appendLog("Kiếm thêm: chưa có URL danh sách và không thấy nút DOM; cần xác nhận lại trang")
+                let count = entryPoint?["count"] as? Int ?? 0
+                appendLog("Kiếm thêm: không tìm thấy duy nhất nút có nhãn Kiếm thêm (khớp=\(count)); không click div chung")
             }
+            return
+        }
+
+        if let href = entryPoint["href"] as? String, !href.isEmpty,
+           let baseURL = webView.url,
+           let destination = URL(string: href, relativeTo: baseURL)?.absoluteURL,
+           let safeDestination = validatedLazadaNavigationURL(destination.absoluteString) {
+            lastMissionEntryTapURL = pageURL
+            missionEntryTapStartedAt = Date()
+            missionEntryTapAttempts += 1
+            appendLog("Kiếm thêm: điều hướng theo liên kết nút đã xác minh")
+            webView.load(URLRequest(url: safeDestination))
             return
         }
 
         let script = """
         (() => {
+          const norm = s => (s || '').replace(/\\s+/g,' ').trim().normalize('NFC').toLocaleLowerCase();
           const visible = e => {
-            if (!e) return false;
-            const r = e.getBoundingClientRect(), s = getComputedStyle(e);
-            return r.width > 0 && r.height > 0 &&
-              r.bottom > 0 && r.right > 0 &&
-              r.top < innerHeight && r.left < innerWidth &&
-              s.display !== 'none' && s.visibility !== 'hidden';
+            const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+            return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&s.display!=='none'&&s.visibility!=='hidden';
           };
-          const controls = Array.from(document.querySelectorAll('.lazcoins-check-in-date')).filter(visible);
-          if (controls.length !== 1) return {clicked:false,count:controls.length};
-          const control = controls[0];
-          const target = control.closest('a[href],button,[role="button"],[onclick]') || control;
+          const labels=Array.from(document.querySelectorAll('body *')).filter(e=>{
+            if(!visible(e))return false;
+            const t=norm(e.innerText||e.textContent||e.getAttribute('aria-label')||e.getAttribute('title'));
+            return t==='kiếm thêm'||t==='kiếm thêm xu';
+          });
+          const targets=[];
+          for(const node of labels){
+            for(let e=node,depth=0;e&&depth<7;e=e.parentElement,depth++){
+              if(e.matches('a[href],button,[role="button"],[onclick],[tabindex],[class*="button"],[class*="-btn"]')){
+                if(!targets.includes(e))targets.push(e);
+                break;
+              }
+            }
+          }
+          if(targets.length!==1)return {clicked:false,count:targets.length};
+          const target=targets[0];
           target.click();
-          return {
-            clicked:true,
-            count:1,
-            target:target.tagName.toLowerCase(),
-            href:target.getAttribute('href') || target.closest('a')?.getAttribute('href') || ''
-          };
+          return {clicked:true,count:1,target:target.tagName.toLowerCase()};
         })();
         """
 
@@ -955,12 +1008,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             let payload = result as? [String: Any]
             let clicked = payload?["clicked"] as? Bool ?? false
             if clicked {
-                let target = payload?["target"] as? String ?? "DOM"
-                self.appendLog("Kiếm thêm: đã kích hoạt click DOM (\(target)); chờ xác nhận danh sách")
+                let target = payload?["target"] as? String ?? "control"
+                self.appendLog("Kiếm thêm: đã kích hoạt đúng control DOM (\(target)); chờ xác nhận danh sách")
             } else {
                 let count = payload?["count"] as? Int ?? 0
                 let detail = error?.localizedDescription ?? "khớp=\(count)"
-                self.appendLog("Kiếm thêm: DOM không click được nút mở danh sách (\(detail))")
+                self.appendLog("Kiếm thêm: không kích hoạt được control DOM (\(detail))")
             }
         }
     }
@@ -1920,6 +1973,14 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         guard let range = text.range(of: pattern, options: .regularExpression) else { return nil }
         let digits = text[range].prefix { $0.isNumber }
         return TimeInterval(digits)
+    }
+
+    private func validatedLazadaNavigationURL(_ raw: String?) -> URL? {
+        guard let raw, let url = URL(string: raw),
+              let host = url.host?.lowercased(), host.contains("lazada") else { return nil }
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.fragment = nil
+        return components?.url
     }
 
     private func sanitizedPageURL(_ url: URL?) -> String? {
