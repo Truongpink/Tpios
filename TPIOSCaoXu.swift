@@ -623,8 +623,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               clientHeight:Math.round(target.node.clientHeight),scrollHeight:Math.round(target.node.scrollHeight),
               cardCount:target.count,target:target.node.tagName.toLowerCase()+(target.node.id?'#'+target.node.id:'')};
             const root=document.scrollingElement||document.documentElement, checkIn=document.querySelector('#lazcoins-check-in-button');
-            return {found:false,top:Math.round(root.scrollTop),max:Math.round(Math.max(0,root.scrollHeight-root.clientHeight)),
-              checkInVisible:!!(checkIn&&visible(checkIn)),reason:'no_nested_mission_scroller'};
+            const checkInVisible=!!(checkIn&&visible(checkIn)), rootMax=Math.max(0,root.scrollHeight-root.clientHeight);
+            if(!checkInVisible&&rootMax>40)return {found:true,top:Math.round(root.scrollTop),max:Math.round(rootMax),
+              clientHeight:Math.round(root.clientHeight),scrollHeight:Math.round(root.scrollHeight),cardCount:missionCards.length,target:'document'};
+            return {found:false,top:Math.round(root.scrollTop),max:Math.round(rootMax),
+              checkInVisible:checkInVisible,reason:'no_nested_mission_scroller'};
           })();
           const bodyLines = (document.body ? document.body.innerText : '').split(/\\n+/);
           const leafLines = Array.from(document.querySelectorAll('body *'))
@@ -720,8 +723,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     if signature != self.lastMissionScrollSignature {
                         self.lastMissionScrollSignature = signature
                         let clientHeight = scroll["clientHeight"] as? Int ?? 0
-                    let scrollHeight = scroll["scrollHeight"] as? Int ?? 0
-                    self.appendLog("Vùng cuộn nhiệm vụ: \(target) · top=\(top)/\(max) · client=\(clientHeight) · height=\(scrollHeight) · found=\(found)")
+                        let scrollHeight = scroll["scrollHeight"] as? Int ?? 0
+                        self.appendLog("Vùng cuộn nhiệm vụ: \(target) · top=\(top)/\(max) · client=\(clientHeight) · height=\(scrollHeight) · found=\(found)")
                     }
                 }
                 let hasOpenMissionsControl = payload["hasOpenMissionsControl"] as? Bool ?? false
@@ -1888,7 +1891,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     if state == "completed" {
                         if self.completedTasks.indices.contains(index) { self.completedTasks[index] = true }
                         self.saveObservedTasks()
-                        self.appendLog("Lazada đã đóng bước nhận và đổi trạng thái nút Nhận; xác nhận nhận xu: " + title)
+                        self.appendLog("Lazada hiển thị trạng thái hoàn thành rõ ràng trên thẻ nhiệm vụ: " + title)
                     } else {
                         self.claimRetryBlockedTitles.insert(self.normalizedTaskText(title).lowercased())
                         self.attemptedTaskIndices.insert(index)
