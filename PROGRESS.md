@@ -81,3 +81,8 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Runtime status remains NOT VERIFIED. Source commits do not prove the feature works on-device.
 - Known scope limit: only generic scroll/visit tasks and claim flow have automation paths. Search, product, video, game, notification and other task types still need dedicated handlers and completion criteria.
 - iOS lifecycle limit: background suspension or process termination prevents guaranteed continuous WebView automation. Foreground observation restarts after return, but the automation does not auto-resume an interrupted action.
+
+
+- CP-12 follow-up commit: 4815b304722b3c331057c12eafe3f90281cc6be6; source blob: 63897386ffeb45d563c346501c310d074380208a.
+- Scroll diagnostics now include clientHeight/scrollHeight and report document fallback only when the Điểm danh control is no longer visible. Missing/stuck scroll containers pause safely rather than reporting end-of-list.
+- Completion log wording now distinguishes task completion from the separate coin-claim action.
