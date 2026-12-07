@@ -1,3 +1,106 @@
+# TPIOS — Project Progress Register
+
+Last documentation review: 2026-12-07  
+Repository: `Truongpink/Tpios` · Branch: `main`
+
+## 1. How to read this register
+
+This is a documentation baseline, not a live runtime dashboard.
+
+- **RESEARCHED** — relevant source/documentation inspected.
+- **IMPLEMENTED** — implementation exists in the source tree.
+- **VERIFIED** — behavior passed the relevant test with evidence.
+- **USER-REPORTED** — user reported the result; not independently reproduced.
+- **NOT TESTED** — no current test evidence is available.
+
+A source file existing is sufficient to say IMPLEMENTED only for the presence of the implementation, not for successful behavior.
+
+## 2. Repository baseline
+
+- The current `main` tree was inspected on 2026-12-07.
+- General project documentation: `README.md`.
+- Lazada coin feature history: `CAOXU_PLAN.md`.
+- ECC Shin Universal 1.0.0 materials are present under `ECC-SHIN-UNIVERSAL-COMPLETE/ECC-SHIN-UNIVERSAL-v1.0/`.
+- This documentation-only integration does not include a build, workflow run, device install, or runtime test.
+
+## 3. Feature inventory
+
+| Feature area | Source/documentation evidence | Implementation status | Runtime verification |
+|---|---|---|---|
+| Bootstrap and floating overlay | `TPIOSBootstrap.m`, `TPIOSEntry.swift`, `TPIOSController.swift`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| Main menu and panel styling | `TPIOSMenu.swift`, `TPIOSPanelStyle.swift`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| Location | `TPIOSLocation.swift`, `TPIOSLocationSpoofHook.swift`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| Sale / product scanning | `TPIOSSale*.swift`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| Logs / network logs | `TPIOSLog.swift`, `TPIOSNetworkLog.swift`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| Ad-blocking support | `TPIOSAdBlock.swift`, `TPIOSModelFilter.m`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| Clock / server time | `TPIOSSaleClock.swift`, `TPIOSServerTime.swift`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| Reload helpers | `TPIOSReload.swift`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| StoreKit / IAP diagnostics | `TPIOSAppScanner.swift`, `TPIOSPaymentScanner.swift`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| Multi-point touch | `TPIOSAutoClickPanel.swift`, `TPIOSTapTest.swift`, `CHMTouchBackend.m/.h`, README | IMPLEMENTED (source present/documented) | NOT TESTED in this documentation task |
+| Lazada coin automation | `TPIOSCaoXu.swift`, `CAOXU_PLAN.md` | IMPLEMENTED (source present; details need fresh source review) | Historical checkpoint only; current runtime NOT TESTED |
+
+## 4. Lazada coin checkpoint — historical evidence, not current status
+
+`CAOXU_PLAN.md` contains a checkpoint dated 2026-11-17. It records:
+
+- User-reported successful manual recording of the Điểm danh and Nhận DOM targets.
+- User-reported successful automatic claim tap.
+- Several other steps marked as implemented but awaiting runtime confirmation.
+- Scrolling the task list was recorded as incorrect, and task execution/return-to-list/complete-queue behavior was not confirmed.
+- The checkpoint explicitly says the then-current source had not been build/runtime tested.
+
+These are historical records from that document. They must be rechecked against newer commits and current user test results before being presented as the current state.
+
+## 5. Build and verification
+
+- Build configuration described in README: arm64, iOS 15.0 deployment target, macOS/Xcode 26.6, Swift + Objective-C linking.
+- Build status for this documentation-only task: **NOT TESTED**.
+- GitHub Actions status for this task: **NOT RUN**.
+- Device installation/runtime status for this task: **NOT TESTED**.
+
+## 6. Updating progress
+
+After each meaningful code change or test, add/update the relevant row only when evidence supports it. Record:
+
+1. Date and tested commit SHA.
+2. Source files changed and their blob SHAs.
+3. Build result, including workflow/run reference if the user authorized it.
+4. Exact test action and observed result.
+5. Regression checks performed.
+6. Remaining risks and next checkpoint.
+
+Never infer build success from a successful source commit. Never infer runtime success from build success alone.
+
+## 7. Lazada daily automation update — 2026-12-07
+
+- Source commit: 39b408b35039f068eda9e154b787b1096e4a81b4.
+- Source blob: TPIOSCaoXu.swift = 11117254c351c6df4bd4fe27eebbc6df7ab729aa.
+- RESEARCHED: current automation flow, daily state persistence, observer lifecycle, mission DOM discovery, scroll handling, claim verification and task-kind classification.
+- IMPLEMENTED: local-day task-state rollover; mission-scroll diagnostics; three stable end-of-list scans; targeted task-page scroll-container selection; complete automation logs in panel/copy; foreground observer restart with automation remaining paused; explicit completion-marker requirement.
+- NOT TESTED: Swift build, GitHub Actions, app install, live Lazada DOM, actual check-in, multi-task execution, claim/OK dialog, dynamic list loading, and next-day runtime behavior.
+- Runtime status remains NOT VERIFIED. Source commits do not prove the feature works on-device.
+- Known scope limit: only generic scroll/visit tasks and claim flow have automation paths. Search, product, video, game, notification and other task types still need dedicated handlers and completion criteria.
+- iOS lifecycle limit: background suspension or process termination prevents guaranteed continuous WebView automation. Foreground observation restarts after return, but the automation does not auto-resume an interrupted action.
+
+
+- CP-12 follow-up commit: 4815b304722b3c331057c12eafe3f90281cc6be6; source blob: 63897386ffeb45d563c346501c310d074380208a.
+- Scroll diagnostics now include clientHeight/scrollHeight and report document fallback only when the Điểm danh control is no longer visible. Missing/stuck scroll containers pause safely rather than reporting end-of-list.
+- Completion log wording now distinguishes task completion from the separate coin-claim action.
+
+
+- Final CP-12 source commit: c2dcb91c07e99785b971e7c40b28645689e67556; blob: 68dd32b5ca4de9f849c8629566d88f71e8fde1af.
+- Legacy saved state without a day key is now treated as stale and reset, preventing unknown historical completion flags from carrying into the new daily queue.
+
+
+## 2026-12-07 — CP-13: Log và nhận diện thẻ nhiệm vụ Lazada
+
+- Source: commit `b22a6f0cb84daa96c2bc5880bee9661ab030d307`.
+- Log chính đã loại bỏ dump DOM/HTML, URL nội bộ, thay đổi màn hình, số liệu cuộn và log từng lần cuộn; giới hạn lịch sử 250 dòng.
+- Đồng bộ thẻ nhiệm vụ không còn phụ thuộc hoàn toàn vào từ khóa nhiệm vụ đã biết; số nhiệm vụ mới tính theo khóa duy nhất và không âm.
+- Selector hành động đã bổ sung `.mission-item-btn`.
+- Chưa có build hoặc runtime test. Handler hiện có vẫn giới hạn ở scroll/visit và claim; các loại search/product/video/game/notification chưa được tự động hóa chuyên biệt.
+
+- Source follow-up commit: `9769120e40fe6028ff5636bbb02492ad4b3b93c2` (removed remaining verbose tap-geometry log).
 
 
 ## 2026-12-08 — CP-14: Khắc phục tự mở danh sách nhiệm vụ
