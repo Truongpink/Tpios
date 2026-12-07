@@ -367,7 +367,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             "pageURLs": observedPageURLs,
             "checkInPageURL": checkInPageURL ?? "",
             "missionsPageURL": missionsPageURL ?? "",
-            "missionDayKey": stateDayKey()
+            "missionDayKey": missionDayKey.isEmpty ? stateDayKey() : missionDayKey
         ]
         if let data = try? JSONSerialization.data(withJSONObject: state) {
             UserDefaults.standard.set(data, forKey: stateKey)
@@ -719,7 +719,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     let signature = "\(found)|\(top)|\(max)|\(target)"
                     if signature != self.lastMissionScrollSignature {
                         self.lastMissionScrollSignature = signature
-                        self.appendLog("Vùng cuộn nhiệm vụ: \(target) · top=\(top)/\(max) · found=\(found)")
+                        let clientHeight = scroll["clientHeight"] as? Int ?? 0
+                    let scrollHeight = scroll["scrollHeight"] as? Int ?? 0
+                    self.appendLog("Vùng cuộn nhiệm vụ: \(target) · top=\(top)/\(max) · client=\(clientHeight) · height=\(scrollHeight) · found=\(found)")
                     }
                 }
                 let hasOpenMissionsControl = payload["hasOpenMissionsControl"] as? Bool ?? false
@@ -1515,14 +1517,16 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         }
                     } else if state == "no_mission_cards" || state == "no_mission_scroller" {
                         self.lastAutomationLogIndex = -7
+                        self.automationEnabled = false
                         let checkInVisible = (result as? [String: Any])?["checkInVisible"] as? Bool ?? false
                         self.appendLog(checkInVisible
-                            ? "Chặn cuộn: nút Điểm danh vẫn hiện; không cuộn trang ngoài danh sách nhiệm vụ"
-                            : "Chặn cuộn: chưa tìm thấy vùng cuộn thuộc danh sách nhiệm vụ")
+                            ? "Tạm dừng an toàn: nút Điểm danh còn hiện; không cuộn trang ngoài danh sách nhiệm vụ"
+                            : "Tạm dừng an toàn: chưa tìm thấy vùng cuộn thuộc danh sách nhiệm vụ; chưa xác nhận hết nhiệm vụ")
                     } else if state == "stuck" {
                         self.lastAutomationLogIndex = -7
+                        self.automationEnabled = false
                         let detail = (result as? [String: Any])?["candidates"] as? String ?? "không xác định"
-                        self.appendLog("Vùng cuộn không di chuyển; dừng để tránh báo hết danh sách sai: " + detail)
+                        self.appendLog("Tạm dừng an toàn: vùng cuộn không di chuyển; chưa kết luận hết danh sách: " + detail)
                     }
                 }
                 return
