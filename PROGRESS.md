@@ -99,3 +99,5 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Đồng bộ thẻ nhiệm vụ không còn phụ thuộc hoàn toàn vào từ khóa nhiệm vụ đã biết; số nhiệm vụ mới tính theo khóa duy nhất và không âm.
 - Selector hành động đã bổ sung `.mission-item-btn`.
 - Chưa có build hoặc runtime test. Handler hiện có vẫn giới hạn ở scroll/visit và claim; các loại search/product/video/game/notification chưa được tự động hóa chuyên biệt.
+
+- Source follow-up commit: `9769120e40fe6028ff5636bbb02492ad4b3b93c2` (removed remaining verbose tap-geometry log).
