@@ -93,3 +93,18 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Decision: only mark the task complete when the task card contains an explicit completion/claimed marker; otherwise retain an unverified state and do not promote it to completed.
 - Affected file: TPIOSCaoXu.swift.
 - Consequence: some Lazada task cards may use different status labels. Add verified labels only after observing real DOM; do not weaken this check based on assumptions.
+
+
+### TD-011 — Keep the user-facing Lazada log task-focused
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: observer diagnostics, DOM/native dumps, URL tracking, screen changes and scroll progress obscured actual task outcomes.
+- Decision: keep the main log focused on task synchronization, actions, outcomes and actionable errors; retain internal state for automation without logging every observer cycle or scroll movement.
+- Consequence: detailed DOM diagnostics must be requested or emitted only for a specific actionable failure, not mixed into the normal log.
+
+### TD-012 — Preserve valid mission-card titles independently of known task keywords
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: the previous sync path filtered authoritative `.mission-item-center` card titles through a keyword-based task-name classifier, which could omit valid task types.
+- Decision: accept normalized card titles within a bounded length and exclude only known UI labels/metadata; classify execution support separately from discovery.
+- Consequence: newly discovered task types remain visible in the queue but must not be clicked until a safe handler and completion criterion exist.
