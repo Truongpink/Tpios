@@ -110,3 +110,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Đã đổi thứ tự: URL danh sách đã xác nhận trước, click DOM là dự phòng, không dùng HID tọa độ cố định để mở danh sách.
 - Chỉ xác nhận vào danh sách khi observer thấy `.mission-item-center`.
 - Chưa build/chạy workflow/chạy trên thiết bị. Lỗi selector điểm danh `#lazcoins-check-in-button` vẫn là vấn đề riêng, không được xử lý trong commit này.
+
+## 2026-12-08 — CP-15: Khôi phục đúng control Kiếm thêm
+
+- Source commit: `332d457eca1b350ee1d1148189c5387edde395e8`.
+- Root cause VERIFIED from source/history: selector `.lazcoins-check-in-date` đã thay thế nhận diện nhãn “Kiếm thêm”; fallback gọi click trên chính div khi không có ancestor tương tác. User log ghi `click DOM (div)` và không có danh sách được xác nhận.
+- Đã chuyển nhận diện về nhãn chính xác “Kiếm thêm” / “Kiếm thêm xu”, yêu cầu ancestor tương tác; không còn click div chung.
+- Thêm điều hướng theo href Lazada nếu có và lưu URL đầy đủ của trang danh sách đã xác nhận để giữ query string.
+- Xác nhận thành công vẫn dựa trên `.mission-item-center`.
+- Chưa build, chưa chạy Actions, chưa cài/test thiết bị. Runtime DOM thực tế vẫn cần xác minh.
