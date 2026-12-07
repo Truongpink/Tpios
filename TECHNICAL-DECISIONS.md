@@ -1,3 +1,113 @@
+# TPIOS — Technical Decision Record
+
+Last reviewed: 2026-12-07  
+Branch: `main`
+
+This file records decisions supported by repository documentation or explicit project constraints. It does not convert assumptions into decisions. Add new entries rather than silently rewriting historical decisions.
+
+## Decision log
+
+### TD-001 — Deliver a dylib, not a standalone app
+
+- Status: **DOCUMENTED**
+- Evidence: `README.md` describes `TPIOS.dylib` as the output and explicitly distinguishes it from a standalone Xcode app or IPA.
+- Decision: Treat the repository's documented product as an arm64 iOS dynamic library for an injected/tweak environment.
+- Consequence: Build, packaging, and runtime validation must be appropriate to a dylib loaded into a target process.
+
+### TD-002 — Keep the current Swift / Objective-C split
+
+- Status: **DOCUMENTED**
+- Evidence: README startup and touch-automation descriptions identify Swift UI/control modules and Objective-C bootstrap / low-level touch backend files.
+- Decision: Preserve the current language boundary unless a specific, verified requirement justifies changing it.
+- Consequence: Changes crossing the Swift/Objective-C boundary require checking exported symbols, headers, calling conventions, and linking behavior.
+
+### TD-003 — Work on main only
+
+- Status: **USER-CONSTRAINT**
+- Evidence: Project operating instructions and `CAOXU_PLAN.md` state that `main` is the only permitted working branch.
+- Decision: Do not create or switch to feature branches for routine project work.
+- Consequence: Fetch the latest `main` and inspect the exact target files before editing. Keep each approved change narrowly scoped.
+
+### TD-004 — No unapproved CI/build/release/device operations
+
+- Status: **USER-CONSTRAINT**
+- Evidence: `CAOXU_PLAN.md` explicitly prohibits running GitHub Actions/Codemagic/build without clear user permission; the project operating constraints also prohibit unapproved deployment/release/installation.
+- Decision: Do not dispatch workflows, build, deploy, release, flash, install, or perform OTA unless the user explicitly authorizes the specific action.
+- Consequence: A source commit is not a build or runtime verification. Report those states separately.
+
+### TD-005 — Preserve verified behavior and use minimal changes
+
+- Status: **USER-CONSTRAINT / PROJECT DOCUMENTATION**
+- Evidence: `CAOXU_PLAN.md` requires preserving the working claim selector and avoiding unrelated changes; README describes shared overlay and touch infrastructure.
+- Decision: Prefer the smallest change and protect behavior already confirmed by evidence.
+- Consequence: Before editing, identify regression surfaces and define checks for previously working functions.
+
+### TD-006 — Do not equate source presence with runtime success
+
+- Status: **PROJECT DOCUMENTATION**
+- Evidence: README explicitly says source presence does not mean all features have been tested on every app/iOS version. `CAOXU_PLAN.md` distinguishes implemented code from runtime-confirmed behavior.
+- Decision: Track RESEARCHED, IMPLEMENTED, and VERIFIED independently.
+- Consequence: Never promote a feature to VERIFIED solely because code exists or a commit succeeded.
+
+### TD-007 — Maintain append-only feature checkpoints
+
+- Status: **PROJECT DOCUMENTATION**
+- Evidence: `CAOXU_PLAN.md` requires recording each test, commit/blob, result, regression, and next checkpoint while retaining historical entries.
+- Decision: Keep feature history and append new checkpoints rather than deleting prior evidence.
+- Consequence: Every meaningful feature test or change should update its feature-specific log.
+
+## Change control
+
+For a new technical decision, record:
+
+1. Decision ID and date.
+2. Status: PROPOSED, ACCEPTED, SUPERSEDED, or REJECTED.
+3. Context and verified evidence.
+4. Decision and alternatives considered.
+5. Affected files/modules.
+6. Consequences, risks, and verification plan.
+7. Approval scope when the decision requires user authorization.
+
+Do not add a decision as ACCEPTED merely because an implementation was suggested. A proposal remains PROPOSED until the user approves it or project evidence establishes it.
+
+### TD-008 — Reset Lazada task completion state by local calendar day
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: task names and completion flags were persisted without a day boundary, so yesterday's completion state could carry into a new daily task cycle.
+- Decision: persist a yyyy-MM-dd key using the device's current calendar/time zone; clear the previous daily task snapshot when the key changes.
+- Affected file: TPIOSCaoXu.swift.
+- Consequence: the next observed mission snapshot becomes the source of the new day's queue. Runtime rollover still needs device verification.
+
+### TD-009 — Pause automation across iOS background interruption
+
+- Status: IMPLEMENTED
+- Context: WebView timers and HID automation cannot be relied on while iOS suspends or terminates the host process; resuming an interrupted action automatically could repeat a task.
+- Decision: restart passive observation when the app returns to foreground, but leave automation paused until the user explicitly starts it again.
+- Affected file: TPIOSCaoXu.swift.
+- Consequence: this is not unattended background automation. No claim is made that tasks continue while the app is backgrounded or terminated.
+
+### TD-010 — Require positive evidence before marking a task complete
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: absence of a visible claim button alone is ambiguous and can occur before a task is completed.
+- Decision: only mark the task complete when the task card contains an explicit completion/claimed marker; otherwise retain an unverified state and do not promote it to completed.
+- Affected file: TPIOSCaoXu.swift.
+- Consequence: some Lazada task cards may use different status labels. Add verified labels only after observing real DOM; do not weaken this check based on assumptions.
+
+
+### TD-011 — Keep the user-facing Lazada log task-focused
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: observer diagnostics, DOM/native dumps, URL tracking, screen changes and scroll progress obscured actual task outcomes.
+- Decision: keep the main log focused on task synchronization, actions, outcomes and actionable errors; retain internal state for automation without logging every observer cycle or scroll movement.
+- Consequence: detailed DOM diagnostics must be requested or emitted only for a specific actionable failure, not mixed into the normal log.
+
+### TD-012 — Preserve valid mission-card titles independently of known task keywords
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: the previous sync path filtered authoritative `.mission-item-center` card titles through a keyword-based task-name classifier, which could omit valid task types.
+- Decision: accept normalized card titles within a bounded length and exclude only known UI labels/metadata; classify execution support separately from discovery.
+- Consequence: newly discovered task types remain visible in the queue but must not be clicked until a safe handler and completion criterion exist.
 
 
 ### TD-013 — Prefer the previously verified Lazada mission-list URL over HID coordinates
