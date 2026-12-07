@@ -945,22 +945,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         }
 
         let windowPoint = webView.convert(webPoint, to: window)
-        let webWindowAddress = String(describing: Unmanaged.passUnretained(window).toOpaque())
-        let webViewFrameInWindow = webView.convert(webView.bounds, to: window)
-        let contentOffset = webView.scrollView.contentOffset
-        let labelTag = entryPoint["labelTag"] as? String ?? "?"
-        let hitTag = entryPoint["hitTag"] as? String ?? "?"
-        let clickableTag = entryPoint["clickableTag"] as? String ?? "?"
-        appendLog(String(format: "Kiếm thêm: DOM=(%.1f,%.1f) label=%@ hit=%@ clickable=%@ WebView=(%.1f×%.1f) zoom=%.3f scale=%.2f webWindow=%@ frame=(%.1f,%.1f %.1fx%.1f) offset=(%.1f,%.1f) inset=(%.1f,%.1f,%.1f,%.1f) window=(%.1f×%.1f) point=(%.1f,%.1f)",
-                         webPoint.x, webPoint.y, labelTag, hitTag, clickableTag,
-                         webView.bounds.width, webView.bounds.height, webView.scrollView.zoomScale,
-                         window.screen.scale, webWindowAddress,
-                         webViewFrameInWindow.origin.x, webViewFrameInWindow.origin.y,
-                         webViewFrameInWindow.size.width, webViewFrameInWindow.size.height,
-                         contentOffset.x, contentOffset.y,
-                         webView.scrollView.contentInset.top, webView.scrollView.contentInset.left,
-                         webView.scrollView.contentInset.bottom, webView.scrollView.contentInset.right,
-                         window.bounds.width, window.bounds.height, windowPoint.x, windowPoint.y))
         guard window.bounds.insetBy(dx: 1, dy: 1).contains(windowPoint) else {
             appendLog("Kiếm thêm: tọa độ sau convert nằm ngoài cửa sổ app; không gửi touch")
             return
