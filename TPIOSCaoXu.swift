@@ -77,6 +77,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private var visibleWebMissionTitles: [String] = []
     private var collectedMissionNames: [String] = []
     private var hasCurrentMissionSnapshot = false
+    private var missionDayKey = ""
+    private var lastMissionScrollSignature: String?
 
     private let stateKey = "TPIOSCaoXuObservedState"
     private let logKey = "TPIOSCaoXuLogs"
@@ -119,9 +121,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func appDidBecomeActive() {
-        guard sessionActive, observerTimer == nil else { return }
-        appendLog("Lazada hoạt động trở lại; tiếp tục quan sát")
+        guard observerTimer == nil else { return }
+        sessionActive = true
+        appendLog("Ứng dụng hoạt động trở lại; tiếp tục quan sát. Automation vẫn tạm dừng để tránh lặp nhiệm vụ đang dở.")
         startObserver()
+        refresh()
     }
 
     private func setup() {
@@ -331,7 +335,29 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             taskURLs = Array(taskURLs.prefix(taskNames.count))
         }
         logs = defaults.stringArray(forKey: logKey) ?? []
+        missionDayKey = stateDayKey()
+        if let savedData = defaults.data(forKey: stateKey),
+           let savedState = try? JSONSerialization.jsonObject(with: savedData) as? [String: Any],
+           let savedDay = savedState["missionDayKey"] as? String,
+           !savedDay.isEmpty, savedDay != missionDayKey {
+            taskNames.removeAll()
+            completedTasks.removeAll()
+            taskDetails.removeAll()
+            taskURLs.removeAll()
+            collectedMissionNames.removeAll()
+            attemptedTaskIndices.removeAll()
+            hasCurrentMissionSnapshot = false
+        }
         sessionActive = false
+    }
+
+    private func stateDayKey() -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar.current
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: Date())
     }
 
     private func saveState() {
@@ -340,7 +366,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             "details": taskDetails, "urls": taskURLs,
             "pageURLs": observedPageURLs,
             "checkInPageURL": checkInPageURL ?? "",
-            "missionsPageURL": missionsPageURL ?? ""
+            "missionsPageURL": missionsPageURL ?? "",
+            "missionDayKey": stateDayKey()
         ]
         if let data = try? JSONSerialization.data(withJSONObject: state) {
             UserDefaults.standard.set(data, forKey: stateKey)
@@ -378,9 +405,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     private func refreshLog() {
-        let visibleLogs = logs.filter { $0.contains("[CHẠM TAY]") }
-        logView.text = visibleLogs.joined(separator: "\n")
-        if !visibleLogs.isEmpty {
+        logView.text = logs.joined(separator: "\n")
+        if !logs.isEmpty {
             logView.scrollRangeToVisible(NSRange(location: max(0, logView.text.count - 1), length: 1))
         }
     }
@@ -400,6 +426,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         lastClaimScanSignature = nil
         lastBottomScanSignature = nil
         bottomScanCount = 0
+        lastMissionScrollSignature = nil
         automationScanCursor = 0
         resetAutomationPosition()
         missionEntryNotBefore = Date().addingTimeInterval(2)
@@ -582,7 +609,23 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               }).filter(Boolean).slice(0, 5);
             return {title:title, controls:controls};
           }).filter(Boolean);
-          const missionScroll = {found:false, top:0, max:0};
+          const missionScroll = (() => {
+            const first = missionCards[0];
+            if (!first) return {found:false,top:0,max:0,reason:'no_cards'};
+            const candidates = [];
+            for (let node=first.parentElement; node && node!==document.body; node=node.parentElement) {
+              const count=missionCards.filter(card=>node.contains(card)).length;
+              const style=getComputedStyle(node), max=Math.max(0,node.scrollHeight-node.clientHeight);
+              if(count>=2&&max>40&&/(auto|scroll|overlay)/.test(style.overflowY)) candidates.push({node,count,max});
+            }
+            const target=candidates[0];
+            if(target)return {found:true,top:Math.round(target.node.scrollTop),max:Math.round(target.max),
+              clientHeight:Math.round(target.node.clientHeight),scrollHeight:Math.round(target.node.scrollHeight),
+              cardCount:target.count,target:target.node.tagName.toLowerCase()+(target.node.id?'#'+target.node.id:'')};
+            const root=document.scrollingElement||document.documentElement, checkIn=document.querySelector('#lazcoins-check-in-button');
+            return {found:false,top:Math.round(root.scrollTop),max:Math.round(Math.max(0,root.scrollHeight-root.clientHeight)),
+              checkInVisible:!!(checkIn&&visible(checkIn)),reason:'no_nested_mission_scroller'};
+          })();
           const bodyLines = (document.body ? document.body.innerText : '').split(/\\n+/);
           const leafLines = Array.from(document.querySelectorAll('body *'))
             .filter(e => e.children.length === 0 && visible(e))
@@ -668,6 +711,17 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 self.visibleWebMissionTitles = payload["visibleMissionTitles"] as? [String] ?? []
                 let hasCheckInCard = payload["hasCheckInCard"] as? Bool ?? false
                 hasMissionsPage = payload["hasMissionsPage"] as? Bool ?? false
+                if hasMissionsPage, let scroll = payload["missionScroll"] as? [String: Any] {
+                    let found = scroll["found"] as? Bool ?? false
+                    let top = scroll["top"] as? Int ?? 0
+                    let max = scroll["max"] as? Int ?? 0
+                    let target = scroll["target"] as? String ?? "chưa xác định"
+                    let signature = "\(found)|\(top)|\(max)|\(target)"
+                    if signature != self.lastMissionScrollSignature {
+                        self.lastMissionScrollSignature = signature
+                        self.appendLog("Vùng cuộn nhiệm vụ: \(target) · top=\(top)/\(max) · found=\(found)")
+                    }
+                }
                 let hasOpenMissionsControl = payload["hasOpenMissionsControl"] as? Bool ?? false
                 let activeTaskName = self.automationTaskIndex.flatMap { self.taskNames.indices.contains($0) ? self.taskNames[$0] : nil }
                 let activeTaskKind = self.automationTaskIndex.flatMap { self.taskNames.indices.contains($0) ? self.missionKind(for: self.taskNames[$0]) : nil }
@@ -971,6 +1025,27 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             if seen.insert(key).inserted { names.append(name) }
         }
 
+        let today = stateDayKey()
+        if missionDayKey != today {
+            missionDayKey = today
+            names.removeAll()
+            seen.removeAll()
+            collectedMissionNames.removeAll()
+            taskNames.removeAll()
+            completedTasks.removeAll()
+            taskDetails.removeAll()
+            taskURLs.removeAll()
+            attemptedTaskIndices.removeAll()
+            claimRetryBlockedTitles.removeAll()
+            taskLookupFailures.removeAll()
+            hasCurrentMissionSnapshot = false
+            lastAutomationLogIndex = nil
+            lastClaimScanSignature = nil
+            lastBottomScanSignature = nil
+            bottomScanCount = 0
+            lastMissionScrollSignature = nil
+            appendLog("Ngày mới: làm mới danh sách và trạng thái nhiệm vụ Lazada")
+        }
         guard !names.isEmpty else { return }
         var old: [String: (Bool, String, String, Bool)] = [:]
         for (index, name) in taskNames.enumerated() {
@@ -1007,6 +1082,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             lastClaimScanSignature = nil
             lastBottomScanSignature = nil
             bottomScanCount = 0
+            lastMissionScrollSignature = nil
             resetAutomationPosition()
             appendLog("Đã bổ sung nhiệm vụ từ Lazada: tổng \(names.count), mới \(names.count - previousCount)")
             saveObservedTasks()
@@ -1431,9 +1507,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                             self.lastBottomScanSignature = signature
                             self.bottomScanCount = 1
                         }
-                        if self.bottomScanCount >= 2 {
+                        if self.bottomScanCount >= 3 {
                             self.lastAutomationLogIndex = -7
-                            self.appendLog("Đã xác nhận cuối danh sách qua 2 lần quét; không còn vùng cuộn hoặc thẻ mới")
+                            self.appendLog("Đã xác nhận cuối danh sách qua 3 lần quét ổn định; không còn vùng cuộn hoặc thẻ mới")
                         } else {
                             self.appendLog("Đã tới đáy tạm thời; chờ Lazada tải thêm rồi kiểm tra lại")
                         }
@@ -1736,9 +1812,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                   const cards=Array.from(document.querySelectorAll('.mission-item-center'));
                   const card=cards.find(e=>titleOf(e)===norm(wanted)||titleOf(e).includes(norm(wanted))||norm(wanted).includes(titleOf(e)));
                   if(!card)return {state:'card_missing'};
+                  const cardText=norm(card.innerText||card.textContent);
                   const claim=Array.from(card.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,a,button,[role="button"]'))
                     .some(e=>visible(e)&&(/^nhận(?: xu)?$/.test(norm(e.innerText||e.textContent||e.getAttribute('aria-label')||e.getAttribute('title')))||e.matches('.mission-item-btn-claim')));
-                  return {state:claim?'still_claimable':'claimed'};
+                  const completed=/đã hoàn thành|hoàn thành|đã nhận|nhận thành công|completed|claimed|done/.test(cardText);
+                  return {state:claim?'still_claimable':(completed?'completed':'unverified')};
                 })();
                 """
                 webView.evaluateJavaScript(verifyScript) { [weak self] result, _ in
@@ -1783,7 +1861,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         }
                         return
                     }
-                    if state == "claimed" {
+                    if state == "completed" {
                         if self.completedTasks.indices.contains(index) { self.completedTasks[index] = true }
                         self.saveObservedTasks()
                         self.appendLog("Lazada đã đóng bước nhận và đổi trạng thái nút Nhận; xác nhận nhận xu: " + title)
@@ -2136,7 +2214,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func copyTapped() {
-        UIPasteboard.general.string = logs.filter { $0.contains("[CHẠM TAY]") }.joined(separator: "\n")
+        UIPasteboard.general.string = logs.joined(separator: "\n")
         appendLog("Đã sao chép log")
     }
 
