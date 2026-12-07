@@ -123,3 +123,16 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Retry remains bounded to three attempts with a 20-second observation interval.
 - NOT TESTED: build, workflow, app installation, live Lazada navigation. User must run the build workflow and verify on device.
 - Separate issue: `#lazcoins-check-in-button` was not uniquely found in the supplied runtime log; this commit intentionally leaves check-in behavior unchanged.
+
+## 2026-12-08 — CP-15: Kiếm thêm không mở danh sách
+
+- Starting commit: `1761ae937996c99e1a7de0da491db7b4f65de2fd`.
+- Source commit: `332d457eca1b350ee1d1148189c5387edde395e8`.
+- Scope: sửa riêng nhận diện và mở control Kiếm thêm; giữ nguyên logic điểm danh, claim, nhiệm vụ và workflow.
+- Evidence inspected: ECC Shin Universal v1.0; `TPIOSCaoXu.swift`; các commit lịch sử `0c45a6814f0e5553239a4502f703f2b2678884d6`, `3dd668685b5edcba2b352408b186047ce289c2f1`, `2e3ba6e460d6059a784f1a18d692c4be42c9f5d9`; log runtime do người dùng cung cấp.
+- Verified source finding: selector date-card được dùng thay cho nhãn Kiếm thêm; click fallback có thể nhắm div không phải control. Log runtime click DOM (div) không xác nhận điều hướng.
+- Implemented: tìm nhãn Kiếm thêm chính xác; chỉ kích hoạt ancestor tương tác; dùng href hợp lệ nếu có; lưu URL danh sách đầy đủ bao gồm query; giữ xác nhận DOM `.mission-item-center`.
+- Files changed: `TPIOSCaoXu.swift`, `CAOXU_PLAN.md`, `PROGRESS.md`, `ISSUES-HANDOFF.md`, `TECHNICAL-DECISIONS.md`.
+- Build / Actions: NOT RUN theo ràng buộc người dùng.
+- Runtime: NOT TESTED. Chưa có DOM runtime mới sau sửa.
+- Next: người dùng chạy workflow thủ công, cài bản mới và kiểm tra log; không đánh dấu VERIFIED cho đến khi danh sách thực sự xuất hiện.
