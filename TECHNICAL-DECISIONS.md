@@ -69,3 +69,27 @@ For a new technical decision, record:
 7. Approval scope when the decision requires user authorization.
 
 Do not add a decision as ACCEPTED merely because an implementation was suggested. A proposal remains PROPOSED until the user approves it or project evidence establishes it.
+
+### TD-008 — Reset Lazada task completion state by local calendar day
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: task names and completion flags were persisted without a day boundary, so yesterday's completion state could carry into a new daily task cycle.
+- Decision: persist a yyyy-MM-dd key using the device's current calendar/time zone; clear the previous daily task snapshot when the key changes.
+- Affected file: TPIOSCaoXu.swift.
+- Consequence: the next observed mission snapshot becomes the source of the new day's queue. Runtime rollover still needs device verification.
+
+### TD-009 — Pause automation across iOS background interruption
+
+- Status: IMPLEMENTED
+- Context: WebView timers and HID automation cannot be relied on while iOS suspends or terminates the host process; resuming an interrupted action automatically could repeat a task.
+- Decision: restart passive observation when the app returns to foreground, but leave automation paused until the user explicitly starts it again.
+- Affected file: TPIOSCaoXu.swift.
+- Consequence: this is not unattended background automation. No claim is made that tasks continue while the app is backgrounded or terminated.
+
+### TD-010 — Require positive evidence before marking a task complete
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: absence of a visible claim button alone is ambiguous and can occur before a task is completed.
+- Decision: only mark the task complete when the task card contains an explicit completion/claimed marker; otherwise retain an unverified state and do not promote it to completed.
+- Affected file: TPIOSCaoXu.swift.
+- Consequence: some Lazada task cards may use different status labels. Add verified labels only after observing real DOM; do not weaken this check based on assumptions.
