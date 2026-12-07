@@ -1,3 +1,117 @@
+# TPIOS — Issues and Session Handoff
+
+Last reviewed: 2026-12-07  
+Repository: `Truongpink/Tpios` · Branch: `main`
+
+## 1. Handoff rules
+
+A future session must:
+
+1. Fetch the latest `main` commit before acting.
+2. Read `PROJECT.md`, `ARCHITECTURE.md`, `TECHNICAL-DECISIONS.md`, `PROGRESS.md`, and this file.
+3. Read `README.md` for the current repository overview.
+4. For Lazada coin work, read `CAOXU_PLAN.md` and inspect the current `TPIOSCaoXu.swift`; do not rely on old conversational code or stale blob SHAs.
+5. Separate user reports, source observations, hypotheses, and test results.
+6. Confirm the exact scope before changing files or performing external actions.
+7. Preserve previous checkpoints and update this handoff after material findings.
+
+## 2. Known issue / investigation ledger
+
+### ISSUE-001 — Lazada task-list scrolling and end-to-end task flow
+
+- Evidence source: `CAOXU_PLAN.md`, checkpoint dated 2026-11-17.
+- Evidence status: **USER-REPORTED / HISTORICAL** for the scrolling symptom; the checkpoint records that scrolling moved to the Điểm danh page instead of correctly processing the task list.
+- Historical status in that checkpoint:
+  - The manual Điểm danh and Nhận DOM targets had been recorded.
+  - The user had reported that the automatic Nhận xu tap worked.
+  - Correct task-list scrolling was marked unresolved.
+  - Opening and executing tasks, returning to the task list, sequential processing, and end-of-list completion were not confirmed.
+- Current status: **NOT REVALIDATED** against the latest source/runtime as of this documentation update.
+- Root cause: **NOT CONFIRMED** in the inspected checkpoint.
+- Safe next step:
+  1. Fetch the latest `TPIOSCaoXu.swift` and inspect the current scroll/task navigation implementation.
+  2. Compare current code with the historical checkpoint without assuming it is unchanged.
+  3. Obtain fresh runtime logs or user observations for the current build.
+  4. Identify the actual task-list scroll container using DOM evidence before changing scroll logic.
+  5. Protect the previously user-reported working claim path and perform regression checks after any approved change.
+- Do not mark resolved until the current build is tested on the target app and the task list can be traversed without unintended navigation.
+
+## 3. No other active defects asserted
+
+This handoff does not declare other features defect-free. The current task was a documentation-only integration and did not perform a full source audit, build, or runtime test. Add issues only when supported by evidence.
+
+## 4. Session handoff template
+
+Append a new entry for each substantial session:
+
+### YYYY-MM-DD — <short task title>
+
+- Starting commit:
+- Ending commit:
+- Scope approved:
+- Files changed:
+- Evidence inspected:
+- Actions performed:
+- Build / workflow result:
+- Runtime test and observed result:
+- Status changes (RESEARCHED / IMPLEMENTED / VERIFIED):
+- Regressions checked:
+- Untested items / risks:
+- Next step:
+
+## 5. Escalation and stop conditions
+
+Stop and report before proceeding if:
+
+- The current branch is not `main`.
+- The latest source differs materially from the checkpoint being relied upon.
+- A requested action would exceed the user's approved scope.
+- A change risks breaking behavior previously confirmed by the user.
+- Required logs, source, permissions, or test environment are unavailable.
+- A workflow/build/release/device operation has not been explicitly authorized.
+
+Do not invent a root cause or claim a fix when evidence is insufficient.
+
+## 6. 2026-12-07 — Lazada source audit and implementation handoff
+
+- Starting commit: a9c40278809962f615737fd152bce3dd72671007.
+- Ending source commit: 39b408b35039f068eda9e154b787b1096e4a81b4.
+- Changed source: TPIOSCaoXu.swift only; subsequent documentation commits append this handoff.
+- Source audit: 2,255-line starting source. The DOM snapshot had a placeholder missionScroll={found:false,...}; the task-detail scroll path used window.scrollBy; log UI filtered out automation messages; daily completion state had no persisted day key.
+- Implemented: daily local-date key/reset, actual mission-scroll ancestor diagnostics, foreground observer restart (automation remains paused), full log display/copy, three stable bottom scans, task-page scroll-container selection, and explicit completion marker before marking a task complete.
+- Issue-001 status: PARTIALLY IMPLEMENTED / NOT VERIFIED. The list scroll algorithm itself still needs live DOM validation. Existing candidate selection and document fallback conditions remain; the new diagnostics should be used to identify the actual container. Do not mark the scroll issue resolved without device evidence.
+- Root cause of the historical wrong-scroll symptom: NOT CONFIRMED. No current Lazada runtime DOM or fresh user log was available.
+- Task coverage: INCOMPLETE. Source currently supports the generic scroll/visit path and claim path. Other task types are skipped unless a dedicated handler exists. Do not imply all daily tasks are automated.
+- Lifecycle: foreground observer restarts when app becomes active. Automation is intentionally not auto-resumed after interruption. No guarantee is made that tasks continue while iOS backgrounds or terminates the process.
+- Build/Actions/device tests: NOT RUN. User must run their workflow and test the installed build.
+- Next: install/test this commit; capture the new Vùng cuộn nhiệm vụ metrics and task-list logs; verify actual list traversal, check-in, task open/return, claim/OK, daily rollover, and duplicate prevention. Add handlers only for task types whose real DOM/actions and completion criteria are observed.
+
+
+### CP-12 follow-up — 2026-12-07
+
+- Latest source commit: 4815b304722b3c331057c12eafe3f90281cc6be6.
+- Latest source blob: 63897386ffeb45d563c346501c310d074380208a.
+- Scroll diagnostics now include clientHeight and scrollHeight, and can identify the document root as the fallback only when the Điểm danh control is not visible.
+- If no safe scroller is found or a candidate does not move, automation is paused and explicitly reports that end-of-list was not confirmed.
+- Task completion logs no longer describe task completion as a coin claim. The claim scan remains a separate step.
+
+
+- Final source commit for this checkpoint: c2dcb91c07e99785b971e7c40b28645689e67556.
+- Final source blob: 68dd32b5ca4de9f849c8629566d88f71e8fde1af.
+- Older persisted task snapshots that have no missionDayKey are reset on first launch of the updated source; this migration is static-reviewed but NOT TESTED on-device.
+
+
+## 7. 2026-12-07 — CP-13 log cleanup and mission-card discovery
+
+- Source commit: `b22a6f0cb84daa96c2bc5880bee9661ab030d307`.
+- Log chính đã được tinh gọn; DOM/HTML/native dumps, URL nội bộ, screen-change chatter và log mỗi lần cuộn không còn được ghi vào log người dùng.
+- Mission sync nhận các tiêu đề thẻ hợp lệ theo độ dài và loại metadata, thay vì loại bỏ mọi tiêu đề không chứa từ khóa đã biết. Added count dùng tập khóa tên duy nhất.
+- Selector hành động đã thêm `.mission-item-btn` cho các wrapper Lazada quan sát được trong source.
+- Current status: IMPLEMENTED / NOT RUNTIME VERIFIED.
+- Coverage remains incomplete: task executor chỉ thực thi scroll/visit và claim. Search, product, video, game, notification và các loại khác chưa có handler riêng.
+- Next validation: chạy build bằng workflow do người dùng tự kích hoạt; kiểm tra 14 thẻ so với tổng nhiệm vụ đồng bộ, LazMall card, click Thực hiện/Tìm kiếm/Nhận và xác minh claim. Không kết luận click thành công chỉ dựa vào việc selector tìm thấy control.
+
+- Follow-up source commit: `9769120e40fe6028ff5636bbb02492ad4b3b93c2`; removed the remaining Kiếm thêm coordinate/window geometry dump from the normal log.
 
 
 ## 8. 2026-12-08 — CP-14: Mission entry navigation
