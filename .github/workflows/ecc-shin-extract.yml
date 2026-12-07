@@ -1,0 +1,106 @@
+name: ECC Shin - Extract ZIP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ecc-shin-extract-main
+  cancel-in-progress: false
+
+jobs:
+  extract:
+    name: Validate and extract ECC Shin package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+
+      - name: Validate ZIP and safely extract
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP_FILE="ECC-SHIN-UNIVERSAL-COMPLETE.zip"
+          DEST="ECC-SHIN-UNIVERSAL-COMPLETE"
+
+          test -f "$ZIP_FILE" || { echo "::error::Không tìm thấy $ZIP_FILE ở thư mục gốc."; exit 1; }
+          test ! -e "$DEST" || { echo "::error::Thư mục đích đã tồn tại; dừng để tránh ghi đè dữ liệu."; exit 1; }
+
+          python3 - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile, BadZipFile
+          import shutil
+
+          archive = Path("ECC-SHIN-UNIVERSAL-COMPLETE.zip")
+          destination = Path("ECC-SHIN-UNIVERSAL-COMPLETE")
+          max_files = 20000
+          max_uncompressed = 500 * 1024 * 1024
+
+          try:
+              with ZipFile(archive) as zf:
+                  entries = zf.infolist()
+                  if not entries:
+                      raise SystemExit("ZIP rỗng.")
+                  if len(entries) > max_files:
+                      raise SystemExit(f"ZIP có quá nhiều mục: {len(entries)}.")
+                  total = sum(item.file_size for item in entries)
+                  if total > max_uncompressed:
+                      raise SystemExit(f"Dữ liệu giải nén vượt giới hạn 500 MiB: {total} bytes.")
+
+                  checked = []
+                  for item in entries:
+                      name = item.filename
+                      path = PurePosixPath(name)
+                      mode = (item.external_attr >> 16) & 0o170000
+                      if not name or path.is_absolute() or "\\" in name or any(part in ("", ".", "..") for part in path.parts):
+                          raise SystemExit(f"Đường dẫn không an toàn trong ZIP: {name!r}")
+                      if path.parts and ":" in path.parts[0]:
+                          raise SystemExit(f"Đường dẫn có dạng ổ đĩa không hợp lệ: {name!r}")
+                      if mode == 0o120000:
+                          raise SystemExit(f"Không chấp nhận symbolic link trong ZIP: {name!r}")
+                      checked.append((item, path))
+
+                  destination.mkdir()
+                  try:
+                      for item, relative in checked:
+                          target = destination.joinpath(*relative.parts)
+                          resolved = target.resolve()
+                          if destination.resolve() not in resolved.parents and resolved != destination.resolve():
+                              raise SystemExit(f"Đường dẫn thoát khỏi thư mục đích: {item.filename!r}")
+                          if item.is_dir():
+                              target.mkdir(parents=True, exist_ok=True)
+                          else:
+                              target.parent.mkdir(parents=True, exist_ok=True)
+                              with zf.open(item) as source, target.open("xb") as output:
+                                  shutil.copyfileobj(source, output)
+                  except Exception:
+                      shutil.rmtree(destination, ignore_errors=True)
+                      raise
+
+                  extracted = [p for p in destination.rglob("*") if p.is_file()]
+                  if not extracted:
+                      shutil.rmtree(destination, ignore_errors=True)
+                      raise SystemExit("ZIP không chứa file nào để đưa lên repository.")
+                  print(f"Đã giải nén an toàn {len(extracted)} file; tổng dung lượng khai báo {total} bytes.")
+          except BadZipFile:
+              raise SystemExit("File không phải ZIP hợp lệ hoặc bị hỏng.")
+          PY
+
+      - name: Commit extracted files only
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- ECC-SHIN-UNIVERSAL-COMPLETE/
+          if git diff --cached --quiet; then
+            echo "Không có thay đổi để commit."
+            exit 0
+          fi
+          git commit -m "Add extracted ECC Shin universal package"
+          git push origin HEAD:main
