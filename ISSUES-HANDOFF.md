@@ -94,3 +94,8 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Scroll diagnostics now include clientHeight and scrollHeight, and can identify the document root as the fallback only when the Điểm danh control is not visible.
 - If no safe scroller is found or a candidate does not move, automation is paused and explicitly reports that end-of-list was not confirmed.
 - Task completion logs no longer describe task completion as a coin claim. The claim scan remains a separate step.
+
+
+- Final source commit for this checkpoint: c2dcb91c07e99785b971e7c40b28645689e67556.
+- Final source blob: 68dd32b5ca4de9f849c8629566d88f71e8fde1af.
+- Older persisted task snapshots that have no missionDayKey are reset on first launch of the updated source; this migration is static-reviewed but NOT TESTED on-device.
