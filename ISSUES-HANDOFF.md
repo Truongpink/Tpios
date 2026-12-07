@@ -99,3 +99,14 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Final source commit for this checkpoint: c2dcb91c07e99785b971e7c40b28645689e67556.
 - Final source blob: 68dd32b5ca4de9f849c8629566d88f71e8fde1af.
 - Older persisted task snapshots that have no missionDayKey are reset on first launch of the updated source; this migration is static-reviewed but NOT TESTED on-device.
+
+
+## 7. 2026-12-07 — CP-13 log cleanup and mission-card discovery
+
+- Source commit: `b22a6f0cb84daa96c2bc5880bee9661ab030d307`.
+- Log chính đã được tinh gọn; DOM/HTML/native dumps, URL nội bộ, screen-change chatter và log mỗi lần cuộn không còn được ghi vào log người dùng.
+- Mission sync nhận các tiêu đề thẻ hợp lệ theo độ dài và loại metadata, thay vì loại bỏ mọi tiêu đề không chứa từ khóa đã biết. Added count dùng tập khóa tên duy nhất.
+- Selector hành động đã thêm `.mission-item-btn` cho các wrapper Lazada quan sát được trong source.
+- Current status: IMPLEMENTED / NOT RUNTIME VERIFIED.
+- Coverage remains incomplete: task executor chỉ thực thi scroll/visit và claim. Search, product, video, game, notification và các loại khác chưa có handler riêng.
+- Next validation: chạy build bằng workflow do người dùng tự kích hoạt; kiểm tra 14 thẻ so với tổng nhiệm vụ đồng bộ, LazMall card, click Thực hiện/Tìm kiếm/Nhận và xác minh claim. Không kết luận click thành công chỉ dựa vào việc selector tìm thấy control.
