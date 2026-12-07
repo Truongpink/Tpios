@@ -70,3 +70,14 @@ After each meaningful code change or test, add/update the relevant row only when
 6. Remaining risks and next checkpoint.
 
 Never infer build success from a successful source commit. Never infer runtime success from build success alone.
+
+## 7. Lazada daily automation update — 2026-12-07
+
+- Source commit: 39b408b35039f068eda9e154b787b1096e4a81b4.
+- Source blob: TPIOSCaoXu.swift = 11117254c351c6df4bd4fe27eebbc6df7ab729aa.
+- RESEARCHED: current automation flow, daily state persistence, observer lifecycle, mission DOM discovery, scroll handling, claim verification and task-kind classification.
+- IMPLEMENTED: local-day task-state rollover; mission-scroll diagnostics; three stable end-of-list scans; targeted task-page scroll-container selection; complete automation logs in panel/copy; foreground observer restart with automation remaining paused; explicit completion-marker requirement.
+- NOT TESTED: Swift build, GitHub Actions, app install, live Lazada DOM, actual check-in, multi-task execution, claim/OK dialog, dynamic list loading, and next-day runtime behavior.
+- Runtime status remains NOT VERIFIED. Source commits do not prove the feature works on-device.
+- Known scope limit: only generic scroll/visit tasks and claim flow have automation paths. Search, product, video, game, notification and other task types still need dedicated handlers and completion criteria.
+- iOS lifecycle limit: background suspension or process termination prevents guaranteed continuous WebView automation. Foreground observation restarts after return, but the automation does not auto-resume an interrupted action.
