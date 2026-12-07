@@ -206,3 +206,14 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - IMPLEMENTED: vẫn chờ observer xác nhận `.mission-item-center`; lần mở thất bại được retry có giới hạn, không coi việc gọi điều hướng/click là thành công.
 - NOT TESTED: Swift build, GitHub Actions và runtime trên iPhone/Lazada.
 - Giữ nguyên luồng Điểm danh, claim xu, xử lý thẻ và scroll nhiệm vụ.
+
+## 2026-12-08 — CP-15: Sửa nhận diện nút Kiếm thêm và URL điều hướng
+
+- Source commit: `332d457eca1b350ee1d1148189c5387edde395e8`.
+- Đối chiếu lịch sử commit `0c45a6814f0e5553239a4502f703f2b2678884d6`: logic nhận diện nút bằng nhãn chính xác “Kiếm thêm” / “Kiếm thêm xu” đã bị thay bằng selector `.lazcoins-check-in-date`.
+- Source hiện tại đã dùng selector date-card làm điểm click; nếu không tìm được ancestor tương tác, code gọi `click()` trực tiếp trên div. Log người dùng ghi nhận `click DOM (div)` nhưng không mở danh sách, phù hợp với lỗi chọn sai control.
+- Sửa: nhận diện nhãn Kiếm thêm chính xác; chỉ chọn ancestor có semantics tương tác (anchor/button/role/onclick/tabindex hoặc class button); không click fallback div chung.
+- Nếu control có href hợp lệ trên host Lazada, điều hướng theo href. URL danh sách được xác nhận từ `.mission-item-center` nay lưu thêm URL đầy đủ, giữ query string và bỏ fragment; URL cũ vẫn có fallback tương thích.
+- Xác nhận vào danh sách vẫn yêu cầu observer thấy `.mission-item-center`; không coi click event là thành công.
+- Giữ nguyên điểm danh, claim xu, xử lý nhiệm vụ và giới hạn retry hiện có.
+- Build, workflow và runtime iPhone/Lazada: NOT TESTED. Cần kiểm thử trên thiết bị để xác nhận nhãn/ancestor thực tế và hành vi điều hướng.
