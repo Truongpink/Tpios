@@ -1,0 +1,71 @@
+# TPIOS — Technical Decision Record
+
+Last reviewed: 2026-12-07  
+Branch: `main`
+
+This file records decisions supported by repository documentation or explicit project constraints. It does not convert assumptions into decisions. Add new entries rather than silently rewriting historical decisions.
+
+## Decision log
+
+### TD-001 — Deliver a dylib, not a standalone app
+
+- Status: **DOCUMENTED**
+- Evidence: `README.md` describes `TPIOS.dylib` as the output and explicitly distinguishes it from a standalone Xcode app or IPA.
+- Decision: Treat the repository's documented product as an arm64 iOS dynamic library for an injected/tweak environment.
+- Consequence: Build, packaging, and runtime validation must be appropriate to a dylib loaded into a target process.
+
+### TD-002 — Keep the current Swift / Objective-C split
+
+- Status: **DOCUMENTED**
+- Evidence: README startup and touch-automation descriptions identify Swift UI/control modules and Objective-C bootstrap / low-level touch backend files.
+- Decision: Preserve the current language boundary unless a specific, verified requirement justifies changing it.
+- Consequence: Changes crossing the Swift/Objective-C boundary require checking exported symbols, headers, calling conventions, and linking behavior.
+
+### TD-003 — Work on main only
+
+- Status: **USER-CONSTRAINT**
+- Evidence: Project operating instructions and `CAOXU_PLAN.md` state that `main` is the only permitted working branch.
+- Decision: Do not create or switch to feature branches for routine project work.
+- Consequence: Fetch the latest `main` and inspect the exact target files before editing. Keep each approved change narrowly scoped.
+
+### TD-004 — No unapproved CI/build/release/device operations
+
+- Status: **USER-CONSTRAINT**
+- Evidence: `CAOXU_PLAN.md` explicitly prohibits running GitHub Actions/Codemagic/build without clear user permission; the project operating constraints also prohibit unapproved deployment/release/installation.
+- Decision: Do not dispatch workflows, build, deploy, release, flash, install, or perform OTA unless the user explicitly authorizes the specific action.
+- Consequence: A source commit is not a build or runtime verification. Report those states separately.
+
+### TD-005 — Preserve verified behavior and use minimal changes
+
+- Status: **USER-CONSTRAINT / PROJECT DOCUMENTATION**
+- Evidence: `CAOXU_PLAN.md` requires preserving the working claim selector and avoiding unrelated changes; README describes shared overlay and touch infrastructure.
+- Decision: Prefer the smallest change and protect behavior already confirmed by evidence.
+- Consequence: Before editing, identify regression surfaces and define checks for previously working functions.
+
+### TD-006 — Do not equate source presence with runtime success
+
+- Status: **PROJECT DOCUMENTATION**
+- Evidence: README explicitly says source presence does not mean all features have been tested on every app/iOS version. `CAOXU_PLAN.md` distinguishes implemented code from runtime-confirmed behavior.
+- Decision: Track RESEARCHED, IMPLEMENTED, and VERIFIED independently.
+- Consequence: Never promote a feature to VERIFIED solely because code exists or a commit succeeded.
+
+### TD-007 — Maintain append-only feature checkpoints
+
+- Status: **PROJECT DOCUMENTATION**
+- Evidence: `CAOXU_PLAN.md` requires recording each test, commit/blob, result, regression, and next checkpoint while retaining historical entries.
+- Decision: Keep feature history and append new checkpoints rather than deleting prior evidence.
+- Consequence: Every meaningful feature test or change should update its feature-specific log.
+
+## Change control
+
+For a new technical decision, record:
+
+1. Decision ID and date.
+2. Status: PROPOSED, ACCEPTED, SUPERSEDED, or REJECTED.
+3. Context and verified evidence.
+4. Decision and alternatives considered.
+5. Affected files/modules.
+6. Consequences, risks, and verification plan.
+7. Approval scope when the decision requires user authorization.
+
+Do not add a decision as ACCEPTED merely because an implementation was suggested. A proposal remains PROPOSED until the user approves it or project evidence establishes it.
