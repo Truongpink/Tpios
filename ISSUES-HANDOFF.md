@@ -110,3 +110,5 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Current status: IMPLEMENTED / NOT RUNTIME VERIFIED.
 - Coverage remains incomplete: task executor chỉ thực thi scroll/visit và claim. Search, product, video, game, notification và các loại khác chưa có handler riêng.
 - Next validation: chạy build bằng workflow do người dùng tự kích hoạt; kiểm tra 14 thẻ so với tổng nhiệm vụ đồng bộ, LazMall card, click Thực hiện/Tìm kiếm/Nhận và xác minh claim. Không kết luận click thành công chỉ dựa vào việc selector tìm thấy control.
+
+- Follow-up source commit: `9769120e40fe6028ff5636bbb02492ad4b3b93c2`; removed the remaining Kiếm thêm coordinate/window geometry dump from the normal log.
