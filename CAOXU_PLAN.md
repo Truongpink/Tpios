@@ -181,3 +181,16 @@ Mỗi lần test ghi một mục mới ở phần 5:
 
 - CP-12 follow-up source commits: f434280ee91cfde0684db51621454b65320b50a8 and c2dcb91c07e99785b971e7c40b28645689e67556; final source blob: 68dd32b5ca4de9f849c8629566d88f71e8fde1af.
 - Trạng thái lưu cũ chưa có khóa ngày cũng được xem là snapshot cũ và làm mới; tránh giữ nhầm cờ hoàn thành từ phiên bản trước khi nâng cấp.
+
+
+## CP-13 — 2026-12-07: Tinh gọn log và giữ thẻ nhiệm vụ
+
+- Source commit: b22a6f0cb84daa96c2bc5880bee9661ab030d307.
+- Source blob: f55d40944d5e5ef74f73ac73e151ef8f5851e63f.
+- IMPLEMENTED: bỏ log thường xuyên về thay đổi màn hình, URL nội bộ, dump DOM/HTML/native UI, số liệu cuộn và từng lần cuộn; rút gọn log thao tác thủ công; giới hạn lịch sử log trong bộ nhớ còn 250 dòng.
+- IMPLEMENTED: đồng bộ nhiệm vụ dùng tiêu đề thẻ hợp lệ thay vì bắt buộc tiêu đề phải khớp danh sách từ khóa nhiệm vụ đã biết. Số nhiệm vụ mới được tính theo khóa tên duy nhất, không thể hiển thị số âm.
+- IMPLEMENTED: bổ sung `.mission-item-btn` vào selector tìm nút trong thẻ nhiệm vụ, gồm bước dò hành động và dò nút nhận.
+- IMPLEMENTED: log rõ nhiệm vụ chưa hỗ trợ và nhiệm vụ không tìm thấy thẻ sau 3 lần thử.
+- NOT TESTED: Swift build, workflow, cài đặt và DOM Lazada runtime.
+- COVERAGE LIMIT: handler thực thi vẫn chỉ có luồng scroll/visit và claim; search/product/video/game/notification vẫn chưa có handler chuyên biệt. Việc mở rộng selector chưa chứng minh click thành công trên mọi mẫu thẻ.
+- Next: người dùng chạy workflow và test trên iPhone; gửi log mới nếu nhiệm vụ vẫn không tìm được nút. Log kỹ thuật chi tiết cần được bật có mục tiêu theo lỗi, không trộn vào log chính.
