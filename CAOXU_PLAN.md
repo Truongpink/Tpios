@@ -177,3 +177,7 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Bổ sung log scrollHeight/clientHeight và nhận diện cả document scroll fallback khi nút Điểm danh không còn hiển thị.
 - Khi không tìm thấy vùng cuộn hoặc vùng cuộn không di chuyển, automation chuyển sang tạm dừng an toàn; không coi đó là đã hết nhiệm vụ.
 - Chỉnh log xác minh hoàn thành để không nhầm lẫn bước hoàn thành nhiệm vụ với bước bấm Nhận xu.
+
+
+- CP-12 follow-up source commits: f434280ee91cfde0684db51621454b65320b50a8 and c2dcb91c07e99785b971e7c40b28645689e67556; final source blob: 68dd32b5ca4de9f849c8629566d88f71e8fde1af.
+- Trạng thái lưu cũ chưa có khóa ngày cũng được xem là snapshot cũ và làm mới; tránh giữ nhầm cờ hoàn thành từ phiên bản trước khi nâng cấp.
