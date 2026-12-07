@@ -86,3 +86,7 @@ Never infer build success from a successful source commit. Never infer runtime s
 - CP-12 follow-up commit: 4815b304722b3c331057c12eafe3f90281cc6be6; source blob: 63897386ffeb45d563c346501c310d074380208a.
 - Scroll diagnostics now include clientHeight/scrollHeight and report document fallback only when the Điểm danh control is no longer visible. Missing/stuck scroll containers pause safely rather than reporting end-of-list.
 - Completion log wording now distinguishes task completion from the separate coin-claim action.
+
+
+- Final CP-12 source commit: c2dcb91c07e99785b971e7c40b28645689e67556; blob: 68dd32b5ca4de9f849c8629566d88f71e8fde1af.
+- Legacy saved state without a day key is now treated as stale and reset, preventing unknown historical completion flags from carrying into the new daily queue.
