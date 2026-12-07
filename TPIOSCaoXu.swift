@@ -337,9 +337,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         logs = defaults.stringArray(forKey: logKey) ?? []
         missionDayKey = stateDayKey()
         if let savedData = defaults.data(forKey: stateKey),
-           let savedState = try? JSONSerialization.jsonObject(with: savedData) as? [String: Any],
-           let savedDay = savedState["missionDayKey"] as? String,
-           !savedDay.isEmpty, savedDay != missionDayKey {
+           let savedState = try? JSONSerialization.jsonObject(with: savedData) as? [String: Any] {
+            let savedDay = savedState["missionDayKey"] as? String ?? ""
+            if savedDay != missionDayKey {
             taskNames.removeAll()
             completedTasks.removeAll()
             taskDetails.removeAll()
@@ -347,6 +347,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             collectedMissionNames.removeAll()
             attemptedTaskIndices.removeAll()
             hasCurrentMissionSnapshot = false
+            }
         }
         sessionActive = false
     }
