@@ -152,3 +152,22 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Bỏ điều kiện so sánh `appWindow()` với `webView.window` vì luồng cũ đã gửi HID trực tiếp theo tọa độ chuyển đổi trong WebView window và không có điều kiện này.
 - Không đổi nhận xu, OK, xử lý nhiệm vụ, cuộn danh sách hoặc khung menu.
 - Chưa chạy Actions/build; cần kiểm tra runtime sau khi người dùng build.
+
+### 2026-12-07 — CP-12: Trạng thái nhiệm vụ theo ngày, log và chẩn đoán cuộn
+
+- Starting commit: a9c40278809962f615737fd152bce3dd72671007
+- Source commits: 32b80ddaaae64c6858de39e435ea44995f48f6c4, sau đó 39b408b35039f068eda9e154b787b1096e4a81b4.
+- Source blob cuối: TPIOSCaoXu.swift = 11117254c351c6df4bd4fe27eebbc6df7ab729aa.
+- Đã thêm khóa ngày địa phương vào trạng thái lưu. Khi sang ngày mới, danh sách và cờ hoàn thành cũ được làm mới trước khi đồng bộ nhiệm vụ mới.
+- Đã thay placeholder missionScroll bằng chẩn đoán ancestor cuộn của danh sách: scrollTop, scrollHeight, clientHeight, số thẻ và tên phần tử mục tiêu; log chỉ ghi khi chữ ký số liệu thay đổi.
+- Tăng điều kiện xác nhận cuối danh sách từ 2 lên 3 lần quét ổn định.
+- Trang chi tiết nhiệm vụ không còn gọi thẳng window.scrollBy; script tìm phần tử cuộn có thể cuộn, sau đó mới thay đổi scrollTop.
+- Khung log và nút sao chép hiện lấy cả log automation, không chỉ log [CHẠM TAY].
+- Khi app trở lại foreground, observer được bật lại; automation không tự tiếp tục thao tác đang dở để tránh lặp nhiệm vụ.
+- Xác minh nhiệm vụ không còn đánh dấu hoàn thành chỉ vì nút Nhận biến mất; cần có marker hoàn thành rõ ràng trên thẻ. Điểm danh và Nhận xu vẫn là hai hành động riêng.
+- RESEARCHED: đã đọc source 2.255 dòng, ECC Master/Execution/Verification/Permissions và tài liệu dự án.
+- IMPLEMENTED: các thay đổi nêu trên trong TPIOSCaoXu.swift.
+- NOT TESTED: chưa chạy build/Actions, chưa cài lên thiết bị, chưa có DOM/runtime log mới để xác nhận scroll container thật.
+- Giới hạn còn lại: các loại nhiệm vụ search/product/video/game/notification chưa có handler riêng; code hiện chỉ xử lý loại cuộn/lướt tổng quát và claim. Không tuyên bố tự động hoàn tất mọi loại nhiệm vụ.
+- Giới hạn iOS: khi app vào nền hoặc bị hệ thống kết thúc, không thể bảo đảm timer/WebView automation tiếp tục chạy. Người dùng cần mở lại app và bấm Bắt đầu/Tiếp tục để chạy automation.
+- Kết luận: đây là checkpoint IMPLEMENTED, chưa VERIFIED. Phần cuộn danh sách vẫn cần kiểm thử runtime trước khi đánh dấu hoàn thành.
