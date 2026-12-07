@@ -71,3 +71,17 @@ Stop and report before proceeding if:
 - A workflow/build/release/device operation has not been explicitly authorized.
 
 Do not invent a root cause or claim a fix when evidence is insufficient.
+
+## 6. 2026-12-07 — Lazada source audit and implementation handoff
+
+- Starting commit: a9c40278809962f615737fd152bce3dd72671007.
+- Ending source commit: 39b408b35039f068eda9e154b787b1096e4a81b4.
+- Changed source: TPIOSCaoXu.swift only; subsequent documentation commits append this handoff.
+- Source audit: 2,255-line starting source. The DOM snapshot had a placeholder missionScroll={found:false,...}; the task-detail scroll path used window.scrollBy; log UI filtered out automation messages; daily completion state had no persisted day key.
+- Implemented: daily local-date key/reset, actual mission-scroll ancestor diagnostics, foreground observer restart (automation remains paused), full log display/copy, three stable bottom scans, task-page scroll-container selection, and explicit completion marker before marking a task complete.
+- Issue-001 status: PARTIALLY IMPLEMENTED / NOT VERIFIED. The list scroll algorithm itself still needs live DOM validation. Existing candidate selection and document fallback conditions remain; the new diagnostics should be used to identify the actual container. Do not mark the scroll issue resolved without device evidence.
+- Root cause of the historical wrong-scroll symptom: NOT CONFIRMED. No current Lazada runtime DOM or fresh user log was available.
+- Task coverage: INCOMPLETE. Source currently supports the generic scroll/visit path and claim path. Other task types are skipped unless a dedicated handler exists. Do not imply all daily tasks are automated.
+- Lifecycle: foreground observer restarts when app becomes active. Automation is intentionally not auto-resumed after interruption. No guarantee is made that tasks continue while iOS backgrounds or terminates the process.
+- Build/Actions/device tests: NOT RUN. User must run their workflow and test the installed build.
+- Next: install/test this commit; capture the new Vùng cuộn nhiệm vụ metrics and task-list logs; verify actual list traversal, check-in, task open/return, claim/OK, daily rollover, and duplicate prevention. Add handlers only for task types whose real DOM/actions and completion criteria are observed.
