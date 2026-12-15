@@ -171,3 +171,12 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Search/game/notification/other remain unsupported until their exact task action and Lazada completion criteria are observed. No blind search submission, game interaction, or notification permission change.
 - Affected file: `TPIOSCaoXu.swift`.
 - Verification: source diff reviewed; build and runtime NOT TESTED.
+### TD-019 — Watchdog phục hồi nhiệm vụ bị chặn
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: popup without a unique close control and navigation/scroll branches could return indefinitely without advancing the automation state.
+- Decision: share a bounded recovery path. If the popup is ambiguous/missing close, never tap blindly; skip the current task if already on mission list, otherwise enter returning. For WebView task-page wait, timeout after 25 seconds. Return via WebView history first, then validated mission-list URL. If not confirmed, retry saved URL once after 12 seconds and release the task after 25 seconds.
+- Native path: missing scroll container is bounded to 25 seconds; invalid scroll container enters return. Missing WebView/route releases the task rather than retaining a permanent lock.
+- Task timeout means attempted/skipped, not completed. Claim and OK verification remain separate.
+- Affected file: TPIOSCaoXu.swift.
+- Verification: source edits and repository diff inspected; build/runtime NOT TESTED.
