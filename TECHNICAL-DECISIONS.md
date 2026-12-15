@@ -141,3 +141,15 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Protected behavior: `tapCheckInIfNeeded`, selector/flow claim `.mission-item-btn-claim`, hộp thoại OK không đổi.
 - Consequence: nếu control hiện tại không có điểm DOM hợp lệ, WebView/HID không cùng cửa sổ hoặc overlay chặn touch, automation sẽ không giả báo thành công; cần runtime evidence để xử lý tiếp.
 - Verification: source diff reviewed; compile/build/device runtime NOT TESTED.
+
+
+### TD-016 — Cho phép state machine chạy pha cuộn trên URL trang chi tiết
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: video 170,8 giây cho thấy automation mở được trang gian hàng PUMA nhưng vẫn ở trang đó đến cuối video; reward row có nút “Nhận” và 600 xu.
+- VERIFIED source cause: URL guard trong `driveAutomation(in:)` cho phép `.waitingForPage` và `.returning`, nhưng loại `.scrolling`. Trang chi tiết có URL khác `missionsPageURL`, khiến hàm return trước switch và state machine không thể hết thời lượng cuộn hoặc bắt đầu quay lại.
+- Decision: cho phép `.scrolling` đi qua guard khi đang xử lý trang chi tiết. Giữ nguyên guard cho các phase khác.
+- Affected file: `TPIOSCaoXu.swift`.
+- Protected: điểm danh, claim trên thẻ danh sách, OK dialog, phân loại task và workflow.
+- Consequence: pha cuộn trang chi tiết có thể chạy theo thời lượng hiện tại và chuyển sang luồng quay lại danh sách. Việc nút Nhận 600 xu trên trang chi tiết có được claim hay không vẫn chưa xác định; không click mù khi chưa có DOM.
+- Verification: source edit committed; compile/build/device runtime NOT TESTED.
