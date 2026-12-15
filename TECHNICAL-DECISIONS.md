@@ -214,3 +214,5 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Search/game/notification/other remain unsupported pending page-specific DOM/actions and completion evidence.
 - Affected file: TPIOSCaoXu.swift. Source commits: 599c2d2a18b278117c5af88efb973d481c23a401, e49064982a653b061e517d25b11dd51581739f01.
 - Build/runtime NOT TESTED.
+
+- Follow-up source commit e6a7c70876ac1bcbef418c732ceb2933e2c3d4e5: corrected the non-optional dictionary access in the guarded check-in diagnostic path; source re-fetch confirms the final access form.
