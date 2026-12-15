@@ -295,3 +295,5 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Search/Game/Notification/Other: still unsupported. No page DOM or verified completion signals were available to implement them safely.
 - Build / Actions / install / live runtime: NOT TESTED. The supplied log remains USER-REPORTED evidence; new diagnostics require the user-run build and device test.
 - Source commits: 599c2d2a18b278117c5af88efb973d481c23a401, e49064982a653b061e517d25b11dd51581739f01.
+
+- Follow-up source commit e6a7c70876ac1bcbef418c732ceb2933e2c3d4e5: corrected the non-optional dictionary access in the guarded check-in diagnostic path; source re-fetch confirms the final access form.
