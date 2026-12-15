@@ -299,3 +299,16 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Follow-up source commit e6a7c70876ac1bcbef418c732ceb2933e2c3d4e5: corrected the non-optional dictionary access in the guarded check-in diagnostic path; source re-fetch confirms the final access form.
 
 - Follow-up source commit 4df7258c0647c02a2aa1f2b24d53a3268ceee99b: split the optional DOM-payload guard from the unique-visible-element guard so the diagnostic dictionary is only read after it is safely unwrapped.
+
+
+## 2026-12-15 — CP-23: Xác minh thiếu luồng chọn sản phẩm trong nhiệm vụ Product
+
+- User-reported: nhiệm vụ “View any two deals” mở được trang nhiệm vụ nhưng Tool không tự chọn/mở sản phẩm để xem.
+- VERIFIED in current source: missionKind classifies “view any” as product; supportsTimedVisitHandler allows product/video; after the task page opens, WebView .waitingForPage transitions directly to .scrolling; .scrolling only changes scrollTop of a generic scroll container and then returns to the mission list. There is no product-card candidate selection, product-detail navigation, per-product visit counter, or return-to-product-list loop.
+- VERIFIED: productCards diagnostic currently captures only visible text snippets from broad class selectors; it does not capture clickable anchor hrefs, stable product identity, or product-detail evidence. It cannot safely drive selection.
+- ROOT CAUSE: product is currently routed through a generic timed scroll handler, not a product-view handler. This directly explains why the tool enters the task but does not choose a product.
+- BLOCKED for safe product-click implementation: no live DOM snapshot/screen recording from the task page is available to verify the actual Lazada product-card structure, anchor targets, navigation behavior, or success signal. Guessing selectors or tapping arbitrary product-looking elements risks opening ads/navigation or counting a non-product.
+- Decision: do not add guessed selectors, coordinate taps, direct JS clicks, or false completion logic. Next implementation must be based on an on-device capture of the task page showing product cards and at least one opened product detail page. Then add a dedicated product-browse state machine: choose distinct visible product, HID tap, verify product-detail navigation, dwell, Back, verify return to task page, repeat until required count; count only verified product detail visits.
+- Search tasks remain a separate unsupported flow; do not conflate Search + Product with Product-only.
+- Protected: check-in, claim selector/OK confirmation, task state machine timeout/recovery, current progress/log UI, and generic scroll handler.
+- Source changes: NONE (intentionally blocked pending DOM evidence). Build/runtime: NOT TESTED.
