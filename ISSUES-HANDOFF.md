@@ -181,3 +181,11 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - NOT TESTED: Swift build, Actions, install, and live runtime. Need device video to verify popup fallback, Back-less page fallback, and that next mission begins after return.
 - Follow-up source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c: popup recovery also works before a task is selected; one mission-list reload is attempted for an overlay on the list, and Back/validated list URL is used for a popup on another page.
 - Follow-up source commit e49d46fa07ac47923db8259627fa0e16f2e6c9ea: no-Back path now waits 25 seconds before reloading the validated mission-list URL, rather than immediately navigating.
+
+## 2026-12-15 — CP-20: Product/video rejected by selection gate
+
+- Root cause VERIFIED: WebView `.selecting` used `guard kind == "scroll"` despite the shared timed-visit helper already supporting `scroll`, `product`, `video`.
+- Fixed in `9e6b4b0914041680c4ea4420bcc30aa8db122e69`: selection now calls `supportsTimedVisitHandler(for:)`.
+- Product/video can now enter the existing timed visit flow; exact task completion conditions are not yet verified.
+- Search/game/notification/other remain without dedicated handlers pending real task-page DOM and success criteria. Scroll card lookup still needs runtime evidence for three failed attempts.
+- NOT TESTED: compile/build/Actions/install/live device.
