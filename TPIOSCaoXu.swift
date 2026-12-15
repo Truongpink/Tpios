@@ -1798,11 +1798,10 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         let taskName = taskNames[index]
         switch automationPhase {
         case .selecting:
-            // Claim đã được quét độc lập ngay trước bước chọn nhiệm vụ.
-            // Chỉ loại "scroll" có handler thực thi hiện tại; loại khác bỏ qua
-            // trước khi tìm nút để không mắc kẹt ở thẻ không được hỗ trợ.
+            // Claim được quét độc lập. Các nhiệm vụ scroll/product/video dùng
+            // chung timed-visit state machine; không được khóa product/video ở đây.
             let kind = missionKind(for: taskName)
-            guard kind == "scroll" else {
+            guard supportsTimedVisitHandler(for: taskName) else {
                 attemptedTaskIndices.insert(index)
                 automationScanCursor = (index + 1) % max(1, taskNames.count)
                 automationTaskIndex = nil
