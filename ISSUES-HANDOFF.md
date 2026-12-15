@@ -172,3 +172,10 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Protected: check-in, list claim selector/flow, OK dialog and existing mission navigation/return logic.
 - Build / Actions / install / runtime: NOT RUN. Popup DOM selector and timed visit behavior are NOT VERIFIED on device.
 - Next: user runs the existing build workflow manually and records a short screen video showing the voucher popup and at least one product/video task. Do not claim popup closure or task completion until confirmed by the device.
+## 2026-12-15 — CP-19: Prevent indefinite stalls on popups and task pages
+
+- Source commits: 8c25f9f590c767a65eed95e34dae9983fc96da25 and 56f7e416bcf9641f4c59d85b81a238539e4c89ff.
+- Root cause VERIFIED in source: missing/ambiguous popup close path returned while blocking task processing; WebView return confirmation could wait indefinitely when the page URL did not return to the mission-list URL; native missing-scroll and missing-route paths could also retain the current task.
+- IMPLEMENTED: no-X/ambiguous popup invokes shared recovery; WebView task-page wait timeout 25s; Back then validated list URL fallback; one retry at 12s and abandon after 25s without list confirmation; native missing-scroll timeout 25s; invalid scroll enters return; missing native WebView/route releases current task.
+- Safety: no blind close tap; task timeout is skipped/attempted, never marked completed; check-in/claim/OK path not intentionally modified.
+- NOT TESTED: Swift build, Actions, install, and live runtime. Need device video to verify popup fallback, Back-less page fallback, and that next mission begins after return.
