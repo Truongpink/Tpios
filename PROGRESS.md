@@ -189,3 +189,5 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Search/Game/Notification/Other chưa triển khai vì chưa có DOM và tín hiệu hoàn thành thực tế.
 - Source commits: 599c2d2a18b278117c5af88efb973d481c23a401, e49064982a653b061e517d25b11dd51581739f01.
 - Build/runtime NOT TESTED.
+
+- Follow-up source commit e6a7c70876ac1bcbef418c732ceb2933e2c3d4e5: corrected the non-optional dictionary access in the guarded check-in diagnostic path; source re-fetch confirms the final access form.
