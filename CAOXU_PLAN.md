@@ -252,3 +252,12 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Still unsupported: `search`, `game`, `notification`, and `other` tasks have no verified task-specific interaction/completion handler and remain safely skipped. Do not mark them complete or add blind actions without task-page DOM evidence.
 - Protected: check-in, `.mission-item-btn-claim`, claim confirmation/OK flow, mission-list entry, and prior return-state logic were not intentionally changed.
 - NOT TESTED: Swift compile/build, GitHub Actions, install, and live Lazada runtime. The screenshot does not expose the popup's DOM; the close-control selector must be validated on device. Product/video timed visits also require runtime verification.
+## 2026-12-15 — CP-19: Watchdog and automatic recovery from blocked tasks
+
+- Source commits: 8c25f9f590c767a65eed95e34dae9983fc96da25 and 56f7e416bcf9641f4c59d85b81a238539e4c89ff.
+- Popup recovery: if the visible Exclusive Voucher popup has no uniquely identifiable close control, do not tap an uncertain coordinate; abandon the current task and start return navigation. If already on the mission list, skip the blocked task and continue scanning.
+- WebView task-page watchdog: waitingForPage is bounded at 25 seconds. On expiry, enter the shared return path. The existing intentional task visit duration remains respected during scrolling.
+- Return recovery: try WebView Back; if unavailable, load the previously validated mission-list URL. If the list is not confirmed after 12 seconds, retry that URL once; after 25 seconds without confirmation, mark the current task attempted (not completed) and release the state machine to continue.
+- Native recovery: missing scroll container waits no longer than 25 seconds; invalid scroll view transitions to return. Missing WebView or missing return URL no longer leaves the native state machine locked indefinitely; the current task is safely abandoned.
+- Completion semantics unchanged: skipped/attempted is not completed; check-in, claim selector, OK confirmation path are preserved.
+- NOT TESTED: Swift compile, build, Actions, install, and live Lazada runtime. The 25-second timeout is source-level logic only until device test confirms observer cadence and navigation behavior.
