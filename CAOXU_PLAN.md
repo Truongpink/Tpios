@@ -262,3 +262,4 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Completion semantics unchanged: skipped/attempted is not completed; check-in, claim selector, OK confirmation path are preserved.
 - NOT TESTED: Swift compile, build, Actions, install, and live Lazada runtime. The 25-second timeout is source-level logic only until device test confirms observer cadence and navigation behavior.
 - Follow-up source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c: recovery also handles a blocked popup when no task index is active; reloads the already-confirmed mission-list URL once if the popup overlays that list, and uses Back/list URL directly when popup is detected outside a selected task.
+- Follow-up source commit e49d46fa07ac47923db8259627fa0e16f2e6c9ea: when WebView Back is unavailable, recovery waits 25 seconds before loading the validated mission-list URL, matching the requested 20–30 second fallback window.
