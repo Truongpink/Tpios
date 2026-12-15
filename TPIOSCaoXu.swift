@@ -2180,7 +2180,20 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 return
             }
             if lastAutomationLogIndex == -4 {
-                guard pageURL == missionsPageURL else { return }
+                guard pageURL == missionsPageURL else {
+                    let elapsed = Date().timeIntervalSince(started)
+                    if elapsed >= 12, recoveryNavigationAttempts < 1,
+                       let listURL = missionsPageURL.flatMap(URL.init(string:)),
+                       sanitizedPageURL(listURL) != nil {
+                        recoveryNavigationAttempts += 1
+                        webView.load(URLRequest(url: listURL))
+                        automationStartedAt = Date()
+                        appendLog("Phục hồi: Back chưa về danh sách; thử tải lại URL danh sách một lần")
+                    } else if elapsed >= 25 {
+                        abandonCurrentTaskAndContinue("Phục hồi: không xác nhận được danh sách sau timeout")
+                    }
+                    return
+                }
                 webView.evaluateJavaScript("Array.from(document.querySelectorAll('.mission-item-center')).some(e => { const r=e.getBoundingClientRect(); return r.width>0 && r.height>0 && r.bottom>0 && r.top<innerHeight; })") { [weak self] result, _ in
                     guard let self, self.sessionActive, self.automationEnabled,
                           (result as? Bool) == true else { return }
