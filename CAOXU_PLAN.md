@@ -272,3 +272,13 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Search, game, notification, and other tasks remain without dedicated verified handlers. Their interaction requirements cannot safely be inferred from task titles alone; require actual task-page DOM/controls and completion signals before implementation.
 - Scroll card lookup still needs device evidence for the reported three-attempt miss. No selector broadening was made without DOM evidence.
 - NOT TESTED: Swift compile/build, Actions, install, live Lazada runtime.
+
+
+## 2026-12-15 — CP-21: Tách Tiến trình Tool và Log chẩn đoán
+
+- Source commit: aed205ee492e7116b405143321f9b9af2767a5af.
+- UI: thêm khu vực “TIẾN TRÌNH TOOL” ngay dưới thanh tiến độ nhiệm vụ; hiển thị bước hoạt động mới nhất kèm thời gian.
+- Log: appendLog vẫn cập nhật tiến trình, nhưng chỉ lưu vào log các sự kiện Điểm danh/Nhận xu, kết quả hoàn thành và thông báo lỗi/chặn/bỏ qua quan trọng.
+- Giới hạn: tiến trình hiện hiển thị trạng thái gần nhất, không phải lịch sử nhiều dòng; log vẫn giới hạn 250 sự kiện.
+- Không thay đổi state machine, selector, thuật toán nhiệm vụ, claim/OK hoặc recovery.
+- Build / Actions / install / runtime: NOT TESTED. Cần người dùng chạy workflow thủ công và kiểm tra bố cục, nội dung tiến trình và log trên thiết bị.
