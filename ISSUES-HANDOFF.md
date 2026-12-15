@@ -136,3 +136,15 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Build / Actions: NOT RUN theo ràng buộc người dùng.
 - Runtime: NOT TESTED. Chưa có DOM runtime mới sau sửa.
 - Next: người dùng chạy workflow thủ công, cài bản mới và kiểm tra log; không đánh dấu VERIFIED cho đến khi danh sách thực sự xuất hiện.
+
+## 2026-12-15 — CP-16 follow-up: stale mission URL, DOM click giả và skip không tiến triển
+
+- Source commit: `e75e2fe96367f92cb622069f8ac2feda87a4c21c`.
+- Video evidence: 170,8 giây; log cho thấy URL danh sách được thử nhưng giao diện vẫn là trang Xu/Điểm danh; fallback sau đó báo control DOM dạng `div`; cuối cùng dừng sau 3 lần vì không thấy `.mission-item-center`.
+- Verified source defect: URL nhiệm vụ được lưu bền qua ngày và không bị xóa ở nhánh reset ngày; retry tiếp tục thử URL cũ. Fallback gọi `target.click()` và báo “đã kích hoạt” dù chưa xác minh điều hướng.
+- Verified source defect: phân loại nhiệm vụ unsupported chỉ xảy ra sau khi tìm thấy action control. Khi control không được nhận diện, nhiệm vụ có thể bị giữ ở khâu tìm nút. Trạng thái `scrolled` cũng chưa có giới hạn riêng.
+- Implemented: reset route cache khi đổi ngày; route đã lưu chỉ thử một lần; fallback dùng HID tại điểm `elementFromPoint` xác nhận nằm trong control; observer vẫn là nguồn xác nhận duy nhất cho danh sách.
+- Implemented: sau scan claim, skip loại không có handler trước khi tìm action; bounded `scrollIntoView` tối đa 3 lần rồi ghi skip, không gán completed.
+- Protected: hàm Điểm danh, selector/luồng claim, hộp thoại OK không đổi trong diff.
+- Build / Actions / runtime: NOT RUN. Video không cung cấp DOM/HTML, href, event listener hoặc hit-test thật; điểm HID mới cần test trên thiết bị.
+- Status: IMPLEMENTED / NOT VERIFIED. Không đóng ISSUE-001 cho đến khi `.mission-item-center` thực sự xuất hiện và nhiệm vụ có handler được chạy/verify.
