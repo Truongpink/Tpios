@@ -182,3 +182,11 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Verification: source edits and repository diff inspected; build/runtime NOT TESTED.
 - Follow-up: source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c handles popup detection even when no task index is active. On the mission-list URL it reloads once; outside the list it navigates Back or the validated list URL without requiring an active task.
 - Follow-up source commit e49d46fa07ac47923db8259627fa0e16f2e6c9ea: when WebView has no Back history, wait 25 seconds before loading the previously validated mission-list URL.
+
+### TD-020 — Use declared timed-visit capability at task selection
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Evidence: WebView `.selecting` hard-coded `kind == "scroll"`, contradicting `supportsTimedVisitHandler` which returns true for `scroll`, `product`, `video`.
+- Decision: replace hard-coded gate with `supportsTimedVisitHandler(for:)` so supported product/video tasks can enter the existing timed-visit state machine.
+- Limitation: this shared visit/scroll handler does not establish completion of task-specific requirements (e.g. view two deals). Search/game/notification/other require page-specific verified flows and remain unsupported.
+- Affected file: `TPIOSCaoXu.swift`. Build/runtime NOT TESTED.
