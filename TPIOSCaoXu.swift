@@ -1415,7 +1415,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private func driveAutomation(in webView: WKWebView) {
         guard sessionActive, automationEnabled,
               let pageURL = sanitizedPageURL(webView.url) else { return }
-        if missionsPageURL != pageURL && automationPhase != .returning && automationPhase != .waitingForPage { return }
+        if missionsPageURL != pageURL && automationPhase != .returning && automationPhase != .waitingForPage && automationPhase != .scrolling { return }
 
         if automationTaskIndex == nil && automationPhase == .selecting && lastClaimScanSignature == nil {
             let blocked = claimRetryBlockedTitles.sorted()
