@@ -348,6 +348,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 taskURLs.removeAll()
                 collectedMissionNames.removeAll()
                 attemptedTaskIndices.removeAll()
+                missionsPageURL = nil
+                missionsPageNavigationURL = nil
+                lastMissionEntryTapURL = nil
+                missionEntryTapStartedAt = nil
+                missionEntryTapAttempts = 0
+                missionEntryTapFailureLogged = false
                 hasCurrentMissionSnapshot = false
             }
         }
@@ -928,24 +934,28 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             missionEntryTapFailureLogged = false
         }
 
-        // URL này chỉ được lưu sau khi observer xác nhận trang có .mission-item-center.
-        // Ưu tiên điều hướng trực tiếp, không gửi HID vào tọa độ WebKit scroll view.
-        if let listURL = validatedLazadaNavigationURL(missionsPageNavigationURL),
+        // URL danh sách chỉ được thử một lần trong mỗi lần mở trang Điểm danh.
+        // Nếu route cũ không tái tạo được DOM nhiệm vụ, chuyển sang control hiện tại
+        // thay vì tải lặp cùng một URL SPA đã lỗi thời.
+        let mayUseSavedMissionURL = missionEntryTapAttempts == 0
+        if mayUseSavedMissionURL,
+           let listURL = validatedLazadaNavigationURL(missionsPageNavigationURL),
            validatedLazadaNavigationURL(webView.url?.absoluteString)?.absoluteString != listURL.absoluteString {
             lastMissionEntryTapURL = pageURL
             missionEntryTapStartedAt = Date()
             missionEntryTapAttempts += 1
-            appendLog("Kiếm thêm: mở URL điều hướng đã xác nhận từ danh sách")
+            appendLog("Kiếm thêm: thử URL danh sách đã xác nhận một lần")
             webView.load(URLRequest(url: listURL))
             return
         }
 
-        if let listURL = missionsPageURL.flatMap(URL.init(string:)),
+        if mayUseSavedMissionURL,
+           let listURL = missionsPageURL.flatMap(URL.init(string:)),
            sanitizedPageURL(listURL) != nil, sanitizedPageURL(listURL) != pageURL {
             lastMissionEntryTapURL = pageURL
             missionEntryTapStartedAt = Date()
             missionEntryTapAttempts += 1
-            appendLog("Kiếm thêm: mở URL danh sách cũ đã xác nhận")
+            appendLog("Kiếm thêm: thử URL danh sách cũ đã xác nhận một lần")
             webView.load(URLRequest(url: listURL))
             return
         }
@@ -993,10 +1003,18 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               }
             }
           }
-          if(targets.length!==1)return {clicked:false,count:targets.length};
-          const target=targets[0];
-          target.click();
-          return {clicked:true,count:1,target:target.tagName.toLowerCase()};
+          if(targets.length!==1)return {ready:false,count:targets.length};
+          const target=targets[0], rect=target.getBoundingClientRect();
+          const points=[0.90,0.82,0.72,0.62].map(f=>({x:rect.left+rect.width*f,y:rect.top+rect.height/2}));
+          for(const point of points){
+            if(point.x<0||point.y<0||point.x>=innerWidth||point.y>=innerHeight)continue;
+            const hit=document.elementFromPoint(point.x,point.y);
+            if(hit&&(hit===target||target.contains(hit))){
+              return {ready:true,count:1,target:target.tagName.toLowerCase(),
+                x:point.x,y:point.y,hit:hit.tagName.toLowerCase()};
+            }
+          }
+          return {ready:false,count:1,reason:'no_hit_inside_target',target:target.tagName.toLowerCase()};
         })();
         """
 
@@ -1005,15 +1023,44 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         missionEntryTapAttempts += 1
         webView.evaluateJavaScript(script) { [weak self] result, error in
             guard let self, self.sessionActive, self.automationEnabled else { return }
-            let payload = result as? [String: Any]
-            let clicked = payload?["clicked"] as? Bool ?? false
-            if clicked {
-                let target = payload?["target"] as? String ?? "control"
-                self.appendLog("Kiếm thêm: đã kích hoạt đúng control DOM (\(target)); chờ xác nhận danh sách")
-            } else {
-                let count = payload?["count"] as? Int ?? 0
-                let detail = error?.localizedDescription ?? "khớp=\(count)"
-                self.appendLog("Kiếm thêm: không kích hoạt được control DOM (\(detail))")
+            let payload = result as? [String: Any] ?? [:]
+            guard payload["ready"] as? Bool == true,
+                  let x = payload["x"] as? Double,
+                  let y = payload["y"] as? Double,
+                  let window = webView.window,
+                  let hidWindow = TPIOSAutoClickEngine.appWindow(),
+                  hidWindow === window,
+                  TPIOSAutoClickEngine.backendAvailable() else {
+                let reason = payload["reason"] as? String
+                    ?? error?.localizedDescription
+                    ?? "không có điểm chạm hợp lệ hoặc HID chưa sẵn sàng"
+                self.appendLog("Kiếm thêm: chưa thể gửi HID vào control thật (\(reason))")
+                return
+            }
+            let webPoint = CGPoint(x: x, y: y)
+            guard webView.bounds.insetBy(dx: 1, dy: 1).contains(webPoint) else {
+                self.appendLog("Kiếm thêm: điểm chạm nằm ngoài WebView; chưa chạm")
+                return
+            }
+            let windowPoint = webView.convert(webPoint, to: window)
+            guard window.bounds.insetBy(dx: 1, dy: 1).contains(windowPoint) else {
+                self.appendLog("Kiếm thêm: điểm chạm sau convert nằm ngoài cửa sổ; chưa chạm")
+                return
+            }
+            webView.evaluateJavaScript("window.__tpiAutoTouchUntil = Date.now() + 1500")
+            guard TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: true) else {
+                self.appendLog("Kiếm thêm: HID DOWN lỗi · " + TPIOSAutoClickEngine.lastDiagnostic())
+                return
+            }
+            let target = payload["target"] as? String ?? "control"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+                let released = TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: false)
+                guard let self, self.sessionActive, self.automationEnabled, released else {
+                    self?.automationEnabled = false
+                    self?.appendLog("Kiếm thêm: HID UP lỗi; đã dừng để tránh kẹt touch")
+                    return
+                }
+                self.appendLog("Kiếm thêm: đã gửi HID UP vào control (\(target)); chờ DOM xác nhận .mission-item-center")
             }
         }
     }
@@ -1056,6 +1103,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             attemptedTaskIndices.removeAll()
             claimRetryBlockedTitles.removeAll()
             taskLookupFailures.removeAll()
+            missionsPageURL = nil
+            missionsPageNavigationURL = nil
+            lastMissionEntryTapURL = nil
+            missionEntryTapStartedAt = nil
+            missionEntryTapAttempts = 0
+            missionEntryTapFailureLogged = false
             hasCurrentMissionSnapshot = false
             lastAutomationLogIndex = nil
             lastClaimScanSignature = nil
@@ -1566,6 +1619,20 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         let taskName = taskNames[index]
         switch automationPhase {
         case .selecting:
+            // Claim đã được quét độc lập ngay trước bước chọn nhiệm vụ.
+            // Chỉ loại "scroll" có handler thực thi hiện tại; loại khác bỏ qua
+            // trước khi tìm nút để không mắc kẹt ở thẻ không được hỗ trợ.
+            let kind = missionKind(for: taskName)
+            guard kind == "scroll" else {
+                attemptedTaskIndices.insert(index)
+                automationScanCursor = (index + 1) % max(1, taskNames.count)
+                automationTaskIndex = nil
+                automationStartedAt = nil
+                automationPhase = .selecting
+                lastAutomationLogIndex = nil
+                appendLog("CHƯA HỖ TRỢ · Loại \(kind) chưa có handler; đã bỏ qua an toàn: \(taskName)")
+                return
+            }
             guard let encoded = try? JSONSerialization.data(withJSONObject: [taskName]),
                   let json = String(data: encoded, encoding: .utf8) else { return }
             let script = """
@@ -1650,7 +1717,20 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 let payload = result as? [String: Any]
                 let clickResult = payload?["status"] as? String ?? "no_result"
                 if clickResult == "scrolled" {
-                    self.lastAutomationLogIndex = -6
+                    let key = self.normalizedTaskText(taskName).lowercased()
+                    let failures = (self.taskLookupFailures[key] ?? 0) + 1
+                    self.taskLookupFailures[key] = failures
+                    if failures >= 3 {
+                        self.attemptedTaskIndices.insert(index)
+                        self.automationScanCursor = (index + 1) % max(1, self.taskNames.count)
+                        self.automationTaskIndex = nil
+                        self.automationStartedAt = nil
+                        self.automationPhase = .selecting
+                        self.lastAutomationLogIndex = nil
+                        self.appendLog("KHÔNG THỰC HIỆN · Thẻ không cuộn vào vùng nhìn thấy sau 3 lần thử; đã bỏ qua: " + taskName)
+                    } else {
+                        self.lastAutomationLogIndex = -6
+                    }
                     return
                 }
                 if clickResult == "ready",
