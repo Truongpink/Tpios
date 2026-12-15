@@ -119,3 +119,13 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Thêm điều hướng theo href Lazada nếu có và lưu URL đầy đủ của trang danh sách đã xác nhận để giữ query string.
 - Xác nhận thành công vẫn dựa trên `.mission-item-center`.
 - Chưa build, chưa chạy Actions, chưa cài/test thiết bị. Runtime DOM thực tế vẫn cần xác minh.
+
+## 2026-12-15 — CP-16: Mission entry và skip an toàn
+
+- Source commit: `e75e2fe96367f92cb622069f8ac2feda87a4c21c`.
+- Video 170,8 giây cho thấy thử URL danh sách nhưng giao diện vẫn ở trang Xu/Điểm danh; sau đó fallback log “control DOM (div)” và hết 3 lần mà không thấy danh sách.
+- Sửa route cũ: xóa `missionsPageURL` và `missionsPageNavigationURL` khi sang ngày mới; chỉ thử URL lưu một lần rồi chuyển sang control hiện tại.
+- Fallback mở Kiếm thêm chuyển từ synthetic `target.click()` sang điểm chạm nằm trong control được xác minh bằng `elementFromPoint`, gửi HID DOWN/UP và tiếp tục chờ `.mission-item-center`.
+- Sau khi quét claim, nhiệm vụ không thuộc handler `scroll` được skip ngay với lý do; lặp `scrollIntoView` tối đa 3 lần rồi skip, không đánh dấu hoàn thành.
+- Giữ nguyên hàm Điểm danh, selector/luồng claim và hộp thoại OK.
+- IMPLEMENTED / NOT TESTED: chưa compile/build, chưa chạy Actions, chưa cài hoặc test runtime. Không tuyên bố Kiếm thêm đã mở thành công cho đến khi thiết bị xác nhận DOM danh sách.
