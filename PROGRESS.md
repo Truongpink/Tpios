@@ -147,3 +147,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - NOT IMPLEMENTED: task-specific search, game, notification, and generic-other interactions. They remain safely skipped because their required action and success criteria are not established by current source/runtime evidence.
 - Protected: check-in, claim selector/flow, OK dialog, and existing list-entry/return logic.
 - NOT TESTED: Swift build, Actions, install, and live device runtime. Popup DOM and close-button selector remain to be confirmed on Lazada.
+## 2026-12-15 — CP-19: Automatic recovery watchdog
+
+- Source commits: 8c25f9f590c767a65eed95e34dae9983fc96da25 and 56f7e416bcf9641f4c59d85b81a238539e4c89ff.
+- IMPLEMENTED: missing/ambiguous Exclusive Voucher X now invokes recovery instead of holding the observer indefinitely. No random tap.
+- IMPLEMENTED: WebView waiting-for-task-page timeout at 25 seconds; return uses WebView Back or validated mission-list URL. If the list is not confirmed, retry saved URL once at 12 seconds and release the task after 25 seconds.
+- IMPLEMENTED: native missing-scroll-container timeout at 25 seconds; invalid scroll view returns; missing WebView/route abandons the current task instead of locking the state machine.
+- Current task is recorded as attempted/skipped, never completed solely due to timeout.
+- Protected: check-in, .mission-item-btn-claim, OK dialog and intentional timed visit duration.
+- NOT TESTED: compile/build, Actions, install, live device. Runtime proof is still required.
