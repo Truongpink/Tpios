@@ -177,3 +177,15 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Giữ giới hạn log 250 dòng và nút sao chép/xóa log.
 - Không đổi logic thực hiện nhiệm vụ.
 - Build/runtime NOT TESTED.
+
+
+## 2026-12-15 — CP-22: Cải thiện chẩn đoán Điểm danh và thẻ nhiệm vụ
+
+- IMPLEMENTED: đếm toàn bộ phần tử #lazcoins-check-in-button và số phần tử đang hiển thị; chỉ tiếp tục HID khi có đúng một phần tử hiển thị.
+- IMPLEMENTED: Log phân biệt selector không có trong DOM, phần tử có nhưng đang ẩn, và nhiều phần tử hiển thị.
+- IMPLEMENTED: khi không khớp thẻ nhiệm vụ sau ba lần, Log kèm tối đa tám tiêu đề thẻ DOM nhìn thấy để xác định khác biệt thực tế.
+- IMPLEMENTED: đổi thông báo foreground thành trạng thái ứng dụng TPIOS rời active, không kết luận riêng Lazada bị mất foreground.
+- Bảo toàn HID Điểm danh, claim/OK, state machine, retry, recovery và điều kiện hoàn thành.
+- Search/Game/Notification/Other chưa triển khai vì chưa có DOM và tín hiệu hoàn thành thực tế.
+- Source commits: 599c2d2a18b278117c5af88efb973d481c23a401, e49064982a653b061e517d25b11dd51581739f01.
+- Build/runtime NOT TESTED.
