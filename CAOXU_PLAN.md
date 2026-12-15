@@ -243,3 +243,12 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Không thay đổi điểm danh, selector/luồng claim trên danh sách, hộp thoại OK, phân loại nhiệm vụ hoặc workflow.
 - NOT TESTED: Swift compile/build, GitHub Actions, cài đặt và runtime Lazada. Video không cung cấp DOM của nút Nhận trên trang chi tiết; chưa xác nhận nút 600 xu được bấm hoặc phần thưởng đã nhận.
 - Next: người dùng tự build/test; dùng video màn hình để xác nhận trang PUMA được cuộn, tự quay về danh sách, sau đó nút Nhận được xử lý và trạng thái hoàn thành được xác minh. Nếu nút Nhận chỉ tồn tại trên trang chi tiết và không xuất hiện ở thẻ danh sách, cần một video sau bản sửa để thiết kế handler chính xác, không click mù.
+
+## 2026-12-15 — CP-18: Voucher popup guard and timed visit coverage
+
+- Source commits: `8dcbe79c031f06d357d8d4d615cf49a392ddc3e8`, followed by `7a20ed842e55cdc262bdd97e16f45c362a528190`.
+- Popup handling: the WebView observer now looks for the visible “Exclusive Voucher” heading, searches its popup container for a uniquely identifiable close control (X/close/dismiss), and sends HID DOWN/UP only when exactly one candidate is found. While the popup is present, normal mission automation is held. Ambiguous or missing close controls are not tapped. A later observer pass must confirm the popup disappeared; the tap itself is not treated as proof.
+- Task coverage: both WebView and native task paths now permit the existing timed visit/scroll state machine for `scroll`, `product`, and `video` tasks. Existing task-specific duration parsing is retained. This is an execution attempt, not proof that Lazada marked the task complete.
+- Still unsupported: `search`, `game`, `notification`, and `other` tasks have no verified task-specific interaction/completion handler and remain safely skipped. Do not mark them complete or add blind actions without task-page DOM evidence.
+- Protected: check-in, `.mission-item-btn-claim`, claim confirmation/OK flow, mission-list entry, and prior return-state logic were not intentionally changed.
+- NOT TESTED: Swift compile/build, GitHub Actions, install, and live Lazada runtime. The screenshot does not expose the popup's DOM; the close-control selector must be validated on device. Product/video timed visits also require runtime verification.
