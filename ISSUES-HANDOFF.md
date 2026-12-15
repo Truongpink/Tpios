@@ -200,3 +200,16 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Verification: fetched the committed source and inspected the new UI elements, layout frames, message routing, filter, and tuck visibility list.
 - Build / Actions / install / runtime: NOT RUN. The UI layout and filter behavior require device verification.
 - Note: progress is a latest-step display, not a multi-line history. Log remains capped at 250 events.
+
+
+## 2026-12-15 — CP-22: Check-in and mission lookup diagnostic follow-up
+
+- User runtime log: check-in selector not uniquely found; Product/Scroll mission cards failed after three attempts; repeated app foreground-loss messages; Search/Other/Game/Notification skipped as unsupported.
+- Verified source issue: check-in diagnostic used document.querySelector() and could not distinguish absent selector, hidden element, or multiple visible matches. The log text was therefore imprecise.
+- Implemented: count all matching check-in nodes and visible nodes; only exactly one visible node proceeds to the unchanged HID tap. Log now reports absent / hidden / multiple-visible distinctly.
+- Implemented: failed mission-card lookup now includes up to eight visible DOM mission titles in the final diagnostic log. Matching was not broadened without actual DOM evidence.
+- Implemented: lifecycle log wording now describes TPIOS resigning active state; the notification alone does not prove Lazada itself lost foreground.
+- Protected: claim selector, OK confirmation, automation state machine, retry limits, timed visit, recovery, completion semantics.
+- Search/Game/Notification/Other remain BLOCKED pending real task-page DOM, actionable controls and verified completion signals.
+- Source commits: 599c2d2a18b278117c5af88efb973d481c23a401, e49064982a653b061e517d25b11dd51581739f01.
+- Build / Actions / install / runtime: NOT TESTED. Next: user-run build and device test; return the new check-in reason and failed-card DOM-title evidence.
