@@ -190,3 +190,14 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Decision: replace hard-coded gate with `supportsTimedVisitHandler(for:)` so supported product/video tasks can enter the existing timed-visit state machine.
 - Limitation: this shared visit/scroll handler does not establish completion of task-specific requirements (e.g. view two deals). Search/game/notification/other require page-specific verified flows and remain unsupported.
 - Affected file: `TPIOSCaoXu.swift`. Build/runtime NOT TESTED.
+
+
+### TD-021 — Separate live automation progress from diagnostic log
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED.
+- Decision: route every appendLog message to a compact latest-step progress label positioned immediately below the mission progress bar. Persist only diagnostic events (check-in, claim, explicit completion, and failure/block/skip markers) in the log collection.
+- Preserve existing 250-entry cap, copy/clear controls, task state machine, selectors, claim confirmation and recovery logic.
+- Limitation: progress shows the latest activity only; it is not a scrollable event history.
+- Affected file: TPIOSCaoXu.swift.
+- Source commit: aed205ee492e7116b405143321f9b9af2767a5af.
+- Build/runtime NOT TESTED.
