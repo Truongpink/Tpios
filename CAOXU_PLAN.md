@@ -263,3 +263,12 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - NOT TESTED: Swift compile, build, Actions, install, and live Lazada runtime. The 25-second timeout is source-level logic only until device test confirms observer cadence and navigation behavior.
 - Follow-up source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c: recovery also handles a blocked popup when no task index is active; reloads the already-confirmed mission-list URL once if the popup overlays that list, and uses Back/list URL directly when popup is detected outside a selected task.
 - Follow-up source commit e49d46fa07ac47923db8259627fa0e16f2e6c9ea: when WebView Back is unavailable, recovery waits 25 seconds before loading the validated mission-list URL, matching the requested 20–30 second fallback window.
+
+## 2026-12-15 — CP-20: Product/video timed-visit gate correction
+
+- Source commit: `9e6b4b0914041680c4ea4420bcc30aa8db122e69`.
+- Verified source defect: the WebView `.selecting` state had a hard-coded `kind == "scroll"` gate even though `supportsTimedVisitHandler` already declared `scroll`, `product`, and `video`. This caused product/video tasks to be rejected before their supported timed-visit path could run.
+- Changed the gate to call `supportsTimedVisitHandler(for:)`, aligning selection with the existing handler declaration. Product/video now use the existing open → wait for task page → timed scroll → return path; this does not prove task-specific completion requirements such as viewing two products.
+- Search, game, notification, and other tasks remain without dedicated verified handlers. Their interaction requirements cannot safely be inferred from task titles alone; require actual task-page DOM/controls and completion signals before implementation.
+- Scroll card lookup still needs device evidence for the reported three-attempt miss. No selector broadening was made without DOM evidence.
+- NOT TESTED: Swift compile/build, Actions, install, live Lazada runtime.
