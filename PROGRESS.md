@@ -193,3 +193,16 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Follow-up source commit e6a7c70876ac1bcbef418c732ceb2933e2c3d4e5: corrected the non-optional dictionary access in the guarded check-in diagnostic path; source re-fetch confirms the final access form.
 
 - Follow-up source commit 4df7258c0647c02a2aa1f2b24d53a3268ceee99b: split the optional DOM-payload guard from the unique-visible-element guard so the diagnostic dictionary is only read after it is safely unwrapped.
+
+
+## 2026-12-15 — CP-23: Root cause nhiệm vụ xem sản phẩm không tự chọn sản phẩm
+
+- VERIFIED: “View any two deals” được phân loại product, nhưng sau khi mở trang nhiệm vụ, `.waitingForPage` chuyển thẳng sang `.scrolling`; `.scrolling` chỉ cuộn container chung rồi quay về danh sách.
+- VERIFIED: chưa có code chọn product card, mở trang chi tiết, đếm lượt xem riêng từng sản phẩm, hoặc quay lại danh sách sản phẩm để chọn sản phẩm kế tiếp.
+- `productCards` hiện chỉ thu thập đoạn text, chưa có href/identity/navigational evidence để tương tác an toàn.
+- ROOT CAUSE: Product đang dùng generic timed-scroll, không phải product-view handler.
+- BLOCKED: chưa có DOM/screen recording trang nhiệm vụ và trang chi tiết Lazada để xác minh selector, link và tín hiệu hoàn thành. Không đoán selector hoặc chạm tọa độ.
+- Hướng triển khai sau khi có evidence: dedicated product-browse state machine, HID tap, xác minh trang chi tiết, chờ, Back, xác minh trở lại, chọn sản phẩm khác đến đủ số lượng; chỉ đếm lượt đã xác minh.
+- Search + Product phải tách thành hai giai đoạn; Search hiện vẫn chưa có handler.
+- Không thay đổi source trong checkpoint này; giữ nguyên claim, check-in, recovery, scroll và UI.
+- Build/runtime NOT TESTED.
