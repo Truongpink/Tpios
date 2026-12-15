@@ -153,3 +153,21 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Protected: điểm danh, claim trên thẻ danh sách, OK dialog, phân loại task và workflow.
 - Consequence: pha cuộn trang chi tiết có thể chạy theo thời lượng hiện tại và chuyển sang luồng quay lại danh sách. Việc nút Nhận 600 xu trên trang chi tiết có được claim hay không vẫn chưa xác định; không click mù khi chưa có DOM.
 - Verification: source edit committed; compile/build/device runtime NOT TESTED.
+
+### TD-017 — Chỉ đóng Exclusive Voucher khi xác định duy nhất nút X
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: user screenshot shows an “Exclusive Voucher” modal blocking the mission screen; its DOM and exact close selector are not visible in the screenshot.
+- Decision: detect the visible heading in the Lazada WebView, search its popup container for explicit X/close/dismiss controls, and send HID only when exactly one candidate is identified. Hold other automation while the popup remains. Require a later observer pass to see the popup disappear; do not treat touch dispatch as success.
+- If the candidate is missing or ambiguous, do not tap. Record a concise diagnostic.
+- Affected file: `TPIOSCaoXu.swift`.
+- Verification: source reviewed; actual popup DOM and HID hit-test NOT TESTED.
+
+### TD-018 — Mở rộng timed visit có giới hạn cho product/video
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: current `missionKind` identifies scroll, product, video, search, game, notification and other; both execution paths previously allowed only scroll (plus claim), explaining why other task kinds were skipped.
+- Decision: reuse the existing timed visit/scroll/return state machine for `product` and `video` tasks as well as `scroll`. Preserve duration parsing and existing positive completion rules; do not mark a task complete merely because the task page was opened or scrolled.
+- Search/game/notification/other remain unsupported until their exact task action and Lazada completion criteria are observed. No blind search submission, game interaction, or notification permission change.
+- Affected file: `TPIOSCaoXu.swift`.
+- Verification: source diff reviewed; build and runtime NOT TESTED.
