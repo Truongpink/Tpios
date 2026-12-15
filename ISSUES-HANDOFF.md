@@ -213,3 +213,5 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Search/Game/Notification/Other remain BLOCKED pending real task-page DOM, actionable controls and verified completion signals.
 - Source commits: 599c2d2a18b278117c5af88efb973d481c23a401, e49064982a653b061e517d25b11dd51581739f01.
 - Build / Actions / install / runtime: NOT TESTED. Next: user-run build and device test; return the new check-in reason and failed-card DOM-title evidence.
+
+- Follow-up source commit e6a7c70876ac1bcbef418c732ceb2933e2c3d4e5: corrected the non-optional dictionary access in the guarded check-in diagnostic path; source re-fetch confirms the final access form.
