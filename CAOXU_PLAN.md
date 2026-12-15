@@ -217,3 +217,17 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Xác nhận vào danh sách vẫn yêu cầu observer thấy `.mission-item-center`; không coi click event là thành công.
 - Giữ nguyên điểm danh, claim xu, xử lý nhiệm vụ và giới hạn retry hiện có.
 - Build, workflow và runtime iPhone/Lazada: NOT TESTED. Cần kiểm thử trên thiết bị để xác nhận nhãn/ancestor thực tế và hành vi điều hướng.
+
+## 2026-12-15 — CP-16: Sửa đường vào Kiếm thêm và bỏ qua nhiệm vụ chưa hỗ trợ
+
+- Starting source commit: `ecc8e2f90f3033cfc2bb79927186566c61796b83`.
+- Source commit: `e75e2fe96367f92cb622069f8ac2feda87a4c21c`.
+- Evidence: video người dùng gửi dài 170,8 giây. Ở phần hiển thị log, automation thử URL danh sách nhưng màn hình vẫn ở trang Xu/Điểm danh cùng luồng sản phẩm; sau đó log ghi kích hoạt control DOM dạng `div`, rồi báo không xác nhận được `.mission-item-center` sau 3 lần. Đây là quan sát từ video, không phải DOM runtime.
+- Root cause từ source: URL danh sách đã lưu không được xóa khi sang ngày mới; do đó route cũ có thể bị dùng lại. Mỗi lần retry vẫn ưu tiên tải URL đã lưu. Fallback gọi `target.click()` trên target có class gợi ý button; log “đã kích hoạt” chỉ chứng minh script gọi click, không chứng minh Lazada điều hướng.
+- Root cause về skip: loại nhiệm vụ chỉ được phân loại sau khi đã tìm thấy nút hành động. Nhiệm vụ không hỗ trợ nhưng thiếu/khác selector nút có thể bị mắc ở bước tìm action thay vì được bỏ qua ngay.
+- IMPLEMENTED: xóa URL danh sách cũ khi reset ngày; chỉ thử URL lưu một lần trong lần vào trang Điểm danh; lần thử sau chuyển sang control hiện tại.
+- IMPLEMENTED: bỏ synthetic `target.click()` ở fallback. Chọn điểm nằm trong control theo `elementFromPoint`, gửi HID DOWN/UP qua đúng cửa sổ WebView và chờ observer xác nhận `.mission-item-center`. Không ghi nhận mở thành công chỉ vì gửi HID.
+- IMPLEMENTED: sau bước quét Nhận xu độc lập, nhiệm vụ không thuộc loại `scroll` được ghi lý do và bỏ qua trước khi tìm nút hành động. Nhiệm vụ bị `scrollIntoView` nhưng không vào vùng nhìn thấy sau 3 lần cũng được bỏ qua, không đánh dấu hoàn thành.
+- Bảo vệ: không sửa thân hàm Điểm danh `tapCheckInIfNeeded`, không sửa selector/luồng HID claim `.mission-item-btn-claim`, không sửa xử lý hộp thoại OK.
+- NOT TESTED: Swift compile/build, GitHub Actions, cài đặt và runtime Lazada trên iPhone. Việc chọn điểm HID theo DOM cần xác nhận trên thiết bị; nếu overlay che cả các điểm hợp lệ, code sẽ không báo thành công và cần DOM/native evidence mới.
+- Next: người dùng tự chạy workflow và kiểm tra log: URL route chỉ thử một lần; HID Kiếm thêm; danh sách `.mission-item-center` xuất hiện; nhiệm vụ unsupported có log skip; Điểm danh và Nhận xu không hồi quy.
