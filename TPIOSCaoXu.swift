@@ -123,7 +123,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         stopObserver()
         resetAutomationPosition()
         refresh()
-        appendLog("Lazada mất trạng thái foreground; đã tạm dừng và giữ tiến độ")
+        appendLog("Ứng dụng TPIOS rời trạng thái active; đã tạm dừng và giữ tiến độ")
     }
 
     @objc private func appDidBecomeActive() {
@@ -739,12 +739,18 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             missionCardCount: missionCards.length,
             missionScroll: missionScroll,
             checkInEntryPoint: (() => {
-              const button = document.querySelector('#lazcoins-check-in-button');
-              if (!button || !visible(button)) return {count: 0};
-              const r = button.getBoundingClientRect();
+              const all = Array.from(document.querySelectorAll('#lazcoins-check-in-button'));
+              const matches = all.filter(visible);
+              if (matches.length !== 1) return {
+                count: matches.length,
+                totalCount: all.length,
+                reason: matches.length > 1 ? 'multiple_visible' : (all.length ? 'present_but_hidden' : 'selector_absent')
+              };
+              const button = matches[0], r = button.getBoundingClientRect();
               const x = r.left + r.width / 2, y = r.top + r.height / 2;
               const hit = document.elementFromPoint(x, y);
-              return {count: 1, x: x, y: y, tag: button.tagName.toLowerCase(), hitTag: hit ? hit.tagName.toLowerCase() : ''};
+              return {count: 1, totalCount: all.length, x: x, y: y,
+                tag: button.tagName.toLowerCase(), hitTag: hit ? hit.tagName.toLowerCase() : ''};
             })(),
             hasCheckInCard: (() => {
               const bodyText = document.body ? document.body.innerText : '';
@@ -1069,7 +1075,16 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               let y = entryPoint["y"] as? Double else {
             if lastMissionEntryPromptURL != pageURL {
                 lastMissionEntryPromptURL = pageURL
-                appendLog("Điểm danh: không tìm thấy duy nhất #lazcoins-check-in-button; chưa tự chạm")
+                let reason = entryPoint?["reason"] as? String ?? "unknown"
+                let total = entryPoint?["totalCount"] as? Int ?? 0
+                let visibleCount = entryPoint?["count"] as? Int ?? 0
+                if reason == "multiple_visible" {
+                    appendLog("Điểm danh: selector có \(visibleCount) nút đang hiển thị; chưa tự chạm")
+                } else if reason == "present_but_hidden" {
+                    appendLog("Điểm danh: selector có \(total) phần tử nhưng đều đang ẩn; chưa tự chạm")
+                } else {
+                    appendLog("Điểm danh: không có phần tử #lazcoins-check-in-button trong DOM hiện tại; chưa tự chạm")
+                }
             }
             return
         }
@@ -1885,8 +1900,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     .replace(/\\s+/g, ' ').trim();
                   return cardTitle === title || cardTitle.includes(title) || title.includes(cardTitle);
                 });
-                if (!matches.length) return {status:'mission_not_found'};
-                if (matches.length !== 1) return {status:'mission_ambiguous'};
+                if (!matches.length) return {status:'mission_not_found', candidates:cards.map(cardTitle).filter(Boolean).slice(0,8)};
+                if (matches.length !== 1) return {status:'mission_ambiguous', candidates:matches.map(cardTitle).filter(Boolean).slice(0,8)};
                 const card = matches[0];
                 if (!visible(card)) {
                   card.scrollIntoView({block:'center',behavior:'auto'});
@@ -2031,7 +2046,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                             // Chỉ ghi nhận khi hết lượt thử.
                             return
                         }
-                        self.appendLog("KHÔNG THỰC HIỆN · Không tìm thấy đúng thẻ sau 3 lần thử: " + taskName)
+                        let candidates = (payload?["candidates"] as? [String] ?? []).joined(separator: " | ")
+                        let detail = candidates.isEmpty ? "" : " · Thẻ DOM nhìn thấy: " + candidates
+                        self.appendLog("KHÔNG THỰC HIỆN · Không tìm thấy đúng thẻ sau 3 lần thử: " + taskName + detail)
                     } else if let error {
                         self.appendLog("Không thực hiện được nhiệm vụ do lỗi WebView: " + error.localizedDescription)
                     }
