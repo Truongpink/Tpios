@@ -156,3 +156,4 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Current task is recorded as attempted/skipped, never completed solely due to timeout.
 - Protected: check-in, .mission-item-btn-claim, OK dialog and intentional timed visit duration.
 - NOT TESTED: compile/build, Actions, install, live device. Runtime proof is still required.
+- Follow-up source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c: added recovery when a popup appears before a task is selected; reload the mission list once if the overlay blocks the list, or navigate Back/list URL if outside a selected task.
