@@ -129,3 +129,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Sau khi quét claim, nhiệm vụ không thuộc handler `scroll` được skip ngay với lý do; lặp `scrollIntoView` tối đa 3 lần rồi skip, không đánh dấu hoàn thành.
 - Giữ nguyên hàm Điểm danh, selector/luồng claim và hộp thoại OK.
 - IMPLEMENTED / NOT TESTED: chưa compile/build, chưa chạy Actions, chưa cài hoặc test runtime. Không tuyên bố Kiếm thêm đã mở thành công cho đến khi thiết bị xác nhận DOM danh sách.
+
+
+## 2026-12-15 — CP-17: Video-first audit of task detail navigation
+
+- Source commit: `00280a9ef81f109a25ae78f5e90d82560d9b0432`.
+- Video reviewed: `IMG_0427_compressed.mp4`, 170.8 seconds. It shows the mission list opening, then a PUMA store task page; the reward row shows 600 coins and a visible “Nhận” control near the end. The recording ends before a return to the mission list or a confirmed claim.
+- VERIFIED source defect: the URL guard in `driveAutomation(in:)` returned early during `.scrolling` because the detail-page URL differs from `missionsPageURL`. Thus the configured task-page scroll duration and transition to `.returning` could not run.
+- IMPLEMENTED: allow `.scrolling` through that guard. No changes to check-in, list claim, OK-dialog, task classification, or workflows.
+- NOT TESTED: build, Actions, install, and live runtime. Do not mark the task-page scroll/return or 600-coin claim VERIFIED until a post-change screen recording confirms them.
