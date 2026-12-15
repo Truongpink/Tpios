@@ -717,7 +717,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 })
                 .sort((a,b) => (a.innerText || a.textContent || '').length - (b.innerText || b.textContent || '').length)[0];
               if (!heading) return {status:'none'};
-              let root = heading;
+              let root = heading.parentElement || heading;
               for (let depth = 0; depth < 8 && root.parentElement; depth++) {
                 const marker = (root.getAttribute('role') || '').toLowerCase() === 'dialog' ||
                   root.getAttribute('aria-modal') === 'true' ||
