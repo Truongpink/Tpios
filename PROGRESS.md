@@ -138,3 +138,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - VERIFIED source defect: the URL guard in `driveAutomation(in:)` returned early during `.scrolling` because the detail-page URL differs from `missionsPageURL`. Thus the configured task-page scroll duration and transition to `.returning` could not run.
 - IMPLEMENTED: allow `.scrolling` through that guard. No changes to check-in, list claim, OK-dialog, task classification, or workflows.
 - NOT TESTED: build, Actions, install, and live runtime. Do not mark the task-page scroll/return or 600-coin claim VERIFIED until a post-change screen recording confirms them.
+
+## 2026-12-15 — CP-18: Voucher popup and additional timed-visit types
+
+- Source commits: `8dcbe79c031f06d357d8d4d615cf49a392ddc3e8` and `7a20ed842e55cdc262bdd97e16f45c362a528190`.
+- IMPLEMENTED: detect the visible “Exclusive Voucher” heading; search the containing popup for exactly one explicit X/close/dismiss control; send HID DOWN/UP with a 2.5-second retry cooldown; hold mission processing until a later observer pass confirms the popup is gone. Ambiguous/missing close controls are not tapped.
+- IMPLEMENTED: allow `product` and `video` tasks to use the existing timed visit/scroll/return state machine alongside `scroll` in both WebView and native paths.
+- NOT IMPLEMENTED: task-specific search, game, notification, and generic-other interactions. They remain safely skipped because their required action and success criteria are not established by current source/runtime evidence.
+- Protected: check-in, claim selector/flow, OK dialog, and existing list-entry/return logic.
+- NOT TESTED: Swift build, Actions, install, and live device runtime. Popup DOM and close-button selector remain to be confirmed on Lazada.
