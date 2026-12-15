@@ -181,3 +181,4 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Affected file: TPIOSCaoXu.swift.
 - Verification: source edits and repository diff inspected; build/runtime NOT TESTED.
 - Follow-up: source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c handles popup detection even when no task index is active. On the mission-list URL it reloads once; outside the list it navigates Back or the validated list URL without requiring an active task.
+- Follow-up source commit e49d46fa07ac47923db8259627fa0e16f2e6c9ea: when WebView has no Back history, wait 25 seconds before loading the previously validated mission-list URL.
