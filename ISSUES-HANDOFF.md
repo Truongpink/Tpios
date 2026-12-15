@@ -189,3 +189,14 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Product/video can now enter the existing timed visit flow; exact task completion conditions are not yet verified.
 - Search/game/notification/other remain without dedicated handlers pending real task-page DOM and success criteria. Scroll card lookup still needs runtime evidence for three failed attempts.
 - NOT TESTED: compile/build/Actions/install/live device.
+
+
+## 2026-12-15 — CP-21: Separate Tool progress and diagnostic log
+
+- Starting source blob: 663ed2ff31cc9b5bd7cd0c335bf7126a559c66a3.
+- Source commit: aed205ee492e7116b405143321f9b9af2767a5af.
+- Changed: TPIOSCaoXu.swift adds a latest-step progress label directly below the mission progress bar and filters persisted logs to check-in/claim/completion and diagnostic failure/block/skip events.
+- Preserved: task execution state machine, selectors, claim/OK verification, timeout/recovery paths, and existing log copy/clear controls.
+- Verification: fetched the committed source and inspected the new UI elements, layout frames, message routing, filter, and tuck visibility list.
+- Build / Actions / install / runtime: NOT RUN. The UI layout and filter behavior require device verification.
+- Note: progress is a latest-step display, not a multi-line history. Log remains capped at 250 events.
