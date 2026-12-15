@@ -218,3 +218,15 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Follow-up source commit e6a7c70876ac1bcbef418c732ceb2933e2c3d4e5: corrected the non-optional dictionary access in the guarded check-in diagnostic path; source re-fetch confirms the final access form.
 
 - Follow-up source commit 4df7258c0647c02a2aa1f2b24d53a3268ceee99b: split the optional DOM-payload guard from the unique-visible-element guard so the diagnostic dictionary is only read after it is safely unwrapped.
+
+
+### TD-023 — Không coi timed scroll là product-view handler
+
+- Status: RESEARCHED / ROOT CAUSE VERIFIED / IMPLEMENTATION BLOCKED.
+- Evidence: missionKind recognizes “view any” as product; supportsTimedVisitHandler accepts product/video. In WebView, .waitingForPage transitions to .scrolling; .scrolling only modifies a generic scroll container's scrollTop, then returns to mission list. No product-card selection, product detail verification, per-product count, or return-to-product-list loop exists.
+- Existing productCards payload is text-only; it does not provide actionable href/product identity or verified detail-page state.
+- Decision: do not reuse generic scrolling as proof of product views. Do not guess selectors or click arbitrary product-like nodes. Require real task-page and product-detail DOM evidence before implementing a dedicated state machine.
+- Required state machine: identify unique visible product links; exclude duplicates/ads/non-product controls; HID tap; verify detail page by URL/DOM; dwell; Back; verify task page restored; repeat with a distinct product until task count met. Only verified detail visits count.
+- Search + Product is a separate two-stage task and remains unsupported until its search input/result controls and completion evidence are observed.
+- Protected: check-in, claim/OK, generic scroll, timeout/recovery and UI.
+- Source unchanged; build/runtime NOT TESTED.
