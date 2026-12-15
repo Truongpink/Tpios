@@ -157,3 +157,4 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Protected: check-in, .mission-item-btn-claim, OK dialog and intentional timed visit duration.
 - NOT TESTED: compile/build, Actions, install, live device. Runtime proof is still required.
 - Follow-up source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c: added recovery when a popup appears before a task is selected; reload the mission list once if the overlay blocks the list, or navigate Back/list URL if outside a selected task.
+- Follow-up source commit e49d46fa07ac47923db8259627fa0e16f2e6c9ea: no-Back WebView pages now wait 25 seconds before loading the validated mission-list URL.
