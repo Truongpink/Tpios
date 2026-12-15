@@ -148,3 +148,15 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Protected: hàm Điểm danh, selector/luồng claim, hộp thoại OK không đổi trong diff.
 - Build / Actions / runtime: NOT RUN. Video không cung cấp DOM/HTML, href, event listener hoặc hit-test thật; điểm HID mới cần test trên thiết bị.
 - Status: IMPLEMENTED / NOT VERIFIED. Không đóng ISSUE-001 cho đến khi `.mission-item-center` thực sự xuất hiện và nhiệm vụ có handler được chạy/verify.
+
+
+## 2026-12-15 — CP-17: Video-first task-page scrolling defect
+
+- Starting commit: `b5ab603f6af1faaec003c7620d7ea4c1d52b506d`.
+- Source commit: `00280a9ef81f109a25ae78f5e90d82560d9b0432`.
+- Video evidence: 170.8-second recording shows the mission list, then a PUMA store task page. The reward row visibly shows 600 coins and “Nhận”; the recording ends on that page without a visible return to the mission list.
+- Root cause VERIFIED in source: `driveAutomation(in:)` rejected the detail-page URL during `.scrolling`, since only `.waitingForPage` and `.returning` bypassed the mission-list URL guard. The state machine therefore never executed its scrolling timer or transitioned to return.
+- Implemented: allow `.scrolling` through the URL guard. One-line source change only.
+- Protected: check-in method, list claim selector/flow, OK dialog handling, task classifier, and workflows were not changed.
+- Build / Actions / install / runtime: NOT RUN.
+- Remaining uncertainty: video does not expose DOM for the detail-page “Nhận” control. No claim is made that the 600-coin reward was collected. If the list card does not expose a claim control after returning, inspect a new screen recording and add only a uniquely identifiable detail-page claim handler.
