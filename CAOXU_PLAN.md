@@ -231,3 +231,15 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Bảo vệ: không sửa thân hàm Điểm danh `tapCheckInIfNeeded`, không sửa selector/luồng HID claim `.mission-item-btn-claim`, không sửa xử lý hộp thoại OK.
 - NOT TESTED: Swift compile/build, GitHub Actions, cài đặt và runtime Lazada trên iPhone. Việc chọn điểm HID theo DOM cần xác nhận trên thiết bị; nếu overlay che cả các điểm hợp lệ, code sẽ không báo thành công và cần DOM/native evidence mới.
 - Next: người dùng tự chạy workflow và kiểm tra log: URL route chỉ thử một lần; HID Kiếm thêm; danh sách `.mission-item-center` xuất hiện; nhiệm vụ unsupported có log skip; Điểm danh và Nhận xu không hồi quy.
+
+
+## 2026-12-15 — CP-17: Cho phép hoàn tất pha cuộn trên trang nhiệm vụ
+
+- Starting source commit: `b5ab603f6af1faaec003c7620d7ea4c1d52b506d`.
+- Source commit: `00280a9ef81f109a25ae78f5e90d82560d9b0432`.
+- Evidence: xem video người dùng dài 170,8 giây. Sau khi danh sách nhiệm vụ xuất hiện, giao diện mở trang gian hàng PUMA; nút **Nhận** và phần thưởng **600 xu** vẫn hiện ở phần sản phẩm. Khung hình cuối vẫn ở trang gian hàng, chưa thấy quay về danh sách.
+- Root cause VERIFIED from source: `driveAutomation(in:)` có guard chỉ cho phép tiếp tục khi URL hiện tại bằng `missionsPageURL`, trừ hai phase `.waitingForPage` và `.returning`. Khi chuyển sang `.scrolling` trên trang chi tiết, URL khác danh sách nên hàm return ngay; timer cuộn 15 giây và bước chuyển sang quay lại danh sách không bao giờ chạy. Điều này khớp với video còn mắc tại trang PUMA.
+- IMPLEMENTED: cho phép `.scrolling` tiếp tục trên trang chi tiết dù URL khác `missionsPageURL`. Sau thời lượng đã cấu hình, state machine có thể chuyển sang `.returning` và thực hiện luồng quay về danh sách hiện có.
+- Không thay đổi điểm danh, selector/luồng claim trên danh sách, hộp thoại OK, phân loại nhiệm vụ hoặc workflow.
+- NOT TESTED: Swift compile/build, GitHub Actions, cài đặt và runtime Lazada. Video không cung cấp DOM của nút Nhận trên trang chi tiết; chưa xác nhận nút 600 xu được bấm hoặc phần thưởng đã nhận.
+- Next: người dùng tự build/test; dùng video màn hình để xác nhận trang PUMA được cuộn, tự quay về danh sách, sau đó nút Nhận được xử lý và trạng thái hoàn thành được xác minh. Nếu nút Nhận chỉ tồn tại trên trang chi tiết và không xuất hiện ở thẻ danh sách, cần một video sau bản sửa để thiết kế handler chính xác, không click mù.
