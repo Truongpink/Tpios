@@ -180,3 +180,4 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Safety: no blind close tap; task timeout is skipped/attempted, never marked completed; check-in/claim/OK path not intentionally modified.
 - NOT TESTED: Swift build, Actions, install, and live runtime. Need device video to verify popup fallback, Back-less page fallback, and that next mission begins after return.
 - Follow-up source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c: popup recovery also works before a task is selected; one mission-list reload is attempted for an overlay on the list, and Back/validated list URL is used for a popup on another page.
+- Follow-up source commit e49d46fa07ac47923db8259627fa0e16f2e6c9ea: no-Back path now waits 25 seconds before reloading the validated mission-list URL, rather than immediately navigating.
