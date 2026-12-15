@@ -17,6 +17,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private let statusLabel = UILabel()
     private let progressLabel = UILabel()
     private let progressView = UIProgressView(progressViewStyle: .default)
+    private let processTitleLabel = UILabel()
+    private let processLabel = UILabel()
     private let startButton = UIButton(type: .system)
     private let stopButton = UIButton(type: .system)
     private let startCaption = UILabel()
@@ -166,6 +168,22 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         progressView.trackTintColor = UIColor.white.withAlphaComponent(0.12)
         addSubview(progressView)
 
+        processTitleLabel.text = "TIẾN TRÌNH TOOL"
+        processTitleLabel.textColor = UIColor.white.withAlphaComponent(0.72)
+        processTitleLabel.font = .systemFont(ofSize: 10, weight: .bold)
+        addSubview(processTitleLabel)
+
+        processLabel.text = "Chờ bắt đầu xử lý nhiệm vụ"
+        processLabel.textColor = UIColor.white.withAlphaComponent(0.9)
+        processLabel.font = .systemFont(ofSize: 11, weight: .medium)
+        processLabel.numberOfLines = 2
+        processLabel.lineBreakMode = .byTruncatingTail
+        processLabel.backgroundColor = UIColor.white.withAlphaComponent(0.06)
+        processLabel.layer.cornerRadius = 7
+        processLabel.clipsToBounds = true
+        processLabel.textAlignment = .left
+        addSubview(processLabel)
+
         configureRoundAction(startButton, icon: "play.fill",
                              colors: [UIColor(red: 0.36, green: 0.88, blue: 0.55, alpha: 1),
                                       UIColor(red: 0.06, green: 0.52, blue: 0.33, alpha: 1)],
@@ -276,7 +294,10 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         progressView.frame = CGRect(x: inset, y: header + 60 * scale, width: width, height: 4 * scale)
 
         let buttonSize = min(46 * scale, max(34, width * 0.23))
-        let buttonY = header + 72 * scale
+        processTitleLabel.frame = CGRect(x: inset, y: header + 68 * scale, width: width, height: 13 * scale)
+        processLabel.frame = CGRect(x: inset, y: header + 82 * scale, width: width, height: 30 * scale)
+
+        let buttonY = header + 118 * scale
         let leftX = bounds.midX - buttonSize - 12 * scale
         let rightX = bounds.midX + 12 * scale
         startButton.frame = CGRect(x: leftX, y: buttonY, width: buttonSize, height: buttonSize)
@@ -391,10 +412,31 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private func appendLog(_ message: String) {
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
-        logs.append("[\(formatter.string(from: Date()))] \(message)")
+        let timestamp = formatter.string(from: Date())
+        processLabel.text = "  [\(timestamp)] \(message)"
+
+        guard isImportantLogMessage(message) else { return }
+        logs.append("[\(timestamp)] \(message)")
         if logs.count > 250 { logs.removeFirst(logs.count - 250) }
         saveState()
         refreshLog()
+    }
+
+    private func isImportantLogMessage(_ message: String) -> Bool {
+        let value = message.lowercased()
+        let importantPrefixes = [
+            "điểm danh:", "nhận xu", "nút nhận", "đã chạm hid nút nhận",
+            "quét nút nhận", "giao diện báo hoàn thành", "lazada hiển thị trạng thái hoàn thành"
+        ]
+        if importantPrefixes.contains(where: { value.hasPrefix($0) }) { return true }
+
+        let errorMarkers = [
+            "lỗi", "không tìm thấy", "không xác nhận", "không thể", "không có back",
+            "chưa hỗ trợ", "không thực hiện", "tạm dừng an toàn", "dừng tự động",
+            "popup", "timeout", "mất trạng thái foreground", "không mở trang",
+            "không gửi được", "nằm ngoài", "bỏ qua an toàn", "chặn điều hướng"
+        ]
+        return errorMarkers.contains(where: { value.contains($0) })
     }
 
     private func refresh() {
@@ -2633,8 +2675,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     private func setExpandedContentHidden(_ hidden: Bool) {
-        [headerView, statusLabel, progressLabel, progressView, startButton, stopButton,
-         startCaption, stopCaption, logTitleLabel, logView, copyButton, clearButton, resizeHandle].forEach {
+        [headerView, statusLabel, progressLabel, progressView, processTitleLabel, processLabel,
+         startButton, stopButton, startCaption, stopCaption, logTitleLabel, logView,
+         copyButton, clearButton, resizeHandle].forEach {
             $0.isHidden = hidden
         }
         tuckHandle.isHidden = !hidden
