@@ -82,6 +82,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private var lastMissionScrollSignature: String?
     private var lastVoucherPopupAttemptAt: Date?
     private var lastVoucherPopupLogSignature: String?
+    private var recoveryNavigationAttempts = 0
 
     private let stateKey = "TPIOSCaoXuObservedState"
     private let logKey = "TPIOSCaoXuLogs"
@@ -845,6 +846,50 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         }
     }
 
+    private func abandonCurrentTaskAndContinue(_ reason: String) {
+        guard let index = automationTaskIndex, taskNames.indices.contains(index) else {
+            automationPhase = .selecting
+            automationStartedAt = nil
+            automationTaskIndex = nil
+            lastAutomationLogIndex = nil
+            appendLog(reason + " · tiếp tục quét danh sách")
+            return
+        }
+        let name = taskNames[index]
+        attemptedTaskIndices.insert(index)
+        automationScanCursor = (index + 1) % max(1, taskNames.count)
+        automationTaskIndex = nil
+        automationStartedAt = nil
+        automationEnteredTaskPage = false
+        automationPhase = .selecting
+        lastAutomationLogIndex = nil
+        lastClaimScanSignature = nil
+        recoveryNavigationAttempts = 0
+        appendLog(reason + " · bỏ qua an toàn, không đánh dấu hoàn thành: " + name)
+    }
+
+    private func beginTaskRecovery(_ reason: String, in webView: WKWebView) {
+        guard let pageURL = sanitizedPageURL(webView.url) else {
+            abandonCurrentTaskAndContinue(reason + " · URL trang không hợp lệ")
+            return
+        }
+        if pageURL == missionsPageURL {
+            abandonCurrentTaskAndContinue(reason + " · đang ở danh sách nhiệm vụ")
+            return
+        }
+        guard automationTaskIndex != nil else {
+            appendLog(reason + " · không có nhiệm vụ đang chạy")
+            return
+        }
+        if let index = automationTaskIndex { attemptedTaskIndices.insert(index) }
+        automationPhase = .returning
+        automationStartedAt = Date()
+        automationEnteredTaskPage = true
+        lastAutomationLogIndex = -10
+        recoveryNavigationAttempts = 0
+        appendLog(reason + " · tự quay về danh sách nhiệm vụ")
+    }
+
     private func handleVoucherPopupIfNeeded(in webView: WKWebView, payload: [String: Any]) -> Bool {
         guard let popup = payload["voucherPopup"] as? [String: Any],
               let status = popup["status"] as? String else { return false }
@@ -859,9 +904,10 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             if lastVoucherPopupLogSignature != signature {
                 lastVoucherPopupLogSignature = signature
                 appendLog(status == "ambiguous_close"
-                    ? "Popup Exclusive Voucher: có nhiều nút đóng; không chạm để tránh nhầm"
-                    : "Popup Exclusive Voucher: chưa nhận diện được nút X; tạm dừng thao tác nhiệm vụ")
+                    ? "Popup: không xác định duy nhất nút X"
+                    : "Popup: không tìm thấy nút X")
             }
+            beginTaskRecovery("Popup không thể đóng an toàn", in: webView)
             return true
         }
         if let last = lastVoucherPopupAttemptAt, Date().timeIntervalSince(last) < 2.5 { return true }
@@ -1380,11 +1426,16 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         case .waitingForPage:
             guard let started = automationStartedAt, Date().timeIntervalSince(started) >= 2 else { return }
             guard let scrollView = findScrollableView(in: root) else {
-                if lastAutomationLogIndex != index {
+                if let started = automationStartedAt, Date().timeIntervalSince(started) >= 25 {
+                    attemptedTaskIndices.insert(index)
+                    automationPhase = .returning
+                    automationStartedAt = Date()
+                    lastAutomationLogIndex = -4
+                    appendLog("Native: 25 giây không tìm thấy vùng cuộn; chuyển về danh sách")
+                } else if lastAutomationLogIndex != index {
                     lastAutomationLogIndex = index
-                    appendLog("Native: đã mở nhiệm vụ nhưng chưa tìm thấy vùng cuộn; giữ tiến độ, không đánh dấu hoàn thành")
+                    appendLog("Native: chưa tìm thấy vùng cuộn; chờ watchdog tối đa 25 giây")
                 }
-                automationStartedAt = Date()
                 return
             }
             nativeAutomationScrollView = scrollView
@@ -1403,10 +1454,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 let nextY = min(maxY, scrollView.contentOffset.y + max(220, scrollView.bounds.height * 0.72))
                 scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: nextY), animated: true)
             } else {
-                appendLog("Native: vùng cuộn không còn hợp lệ; dừng nhiệm vụ để giữ an toàn")
-                automationPhase = .selecting
-                automationTaskIndex = nil
+                attemptedTaskIndices.insert(index)
+                automationPhase = .returning
+                automationStartedAt = Date()
+                lastAutomationLogIndex = -4
                 nativeAutomationScrollView = nil
+                appendLog("Native: vùng cuộn không còn hợp lệ; tự quay lại danh sách")
             }
 
         case .returning:
@@ -1451,8 +1504,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             guard lastAutomationLogIndex != -5 else { return }
             let candidates = findWebViews(in: root).filter { $0.window === window }
             guard candidates.count == 1, let missionWebView = candidates.first else {
-                lastAutomationLogIndex = -5
-                appendLog("Native: không xác định duy nhất WebView để quay lại danh sách; không chạm Back giao diện")
+                abandonCurrentTaskAndContinue("Native: không xác định được WebView để quay lại danh sách")
                 return
             }
             if missionWebView.canGoBack {
@@ -1462,8 +1514,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 missionWebView.load(URLRequest(url: listURL))
                 appendLog("Native: mở lại URL danh sách nhiệm vụ đã xác nhận")
             } else {
-                lastAutomationLogIndex = -5
-                appendLog("Native: thiếu lịch sử và URL danh sách; giữ nhiệm vụ")
+                abandonCurrentTaskAndContinue("Native: thiếu lịch sử và URL danh sách")
                 return
             }
             lastAutomationLogIndex = -4
@@ -1519,6 +1570,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         guard sessionActive, automationEnabled,
               let pageURL = sanitizedPageURL(webView.url) else { return }
         if missionsPageURL != pageURL && automationPhase != .returning && automationPhase != .waitingForPage && automationPhase != .scrolling { return }
+
+        if automationPhase == .waitingForPage,
+           let started = automationStartedAt, Date().timeIntervalSince(started) >= 25 {
+            beginTaskRecovery("Trang nhiệm vụ chờ quá 25 giây", in: webView)
+            return
+        }
 
         if automationTaskIndex == nil && automationPhase == .selecting && lastClaimScanSignature == nil {
             let blocked = claimRetryBlockedTitles.sorted()
@@ -1994,6 +2051,24 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             }
         case .returning:
             guard let started = automationStartedAt else { return }
+            if lastAutomationLogIndex == -10 {
+                guard Date().timeIntervalSince(started) >= 2 else { return }
+                if webView.canGoBack {
+                    webView.goBack()
+                    lastAutomationLogIndex = -4
+                    automationStartedAt = Date()
+                    appendLog("Phục hồi: gọi WebView Back; chờ danh sách nhiệm vụ")
+                } else if let listURL = missionsPageURL.flatMap(URL.init(string:)),
+                          sanitizedPageURL(listURL) != nil {
+                    webView.load(URLRequest(url: listURL))
+                    lastAutomationLogIndex = -4
+                    automationStartedAt = Date()
+                    appendLog("Phục hồi: không có Back; tải lại URL danh sách đã xác nhận")
+                } else {
+                    abandonCurrentTaskAndContinue("Phục hồi thất bại: thiếu Back và URL danh sách")
+                }
+                return
+            }
             if lastAutomationLogIndex == -8 {
                 guard Date().timeIntervalSince(started) >= 2 else { return }
                 lastAutomationLogIndex = -9
