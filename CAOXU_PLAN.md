@@ -261,3 +261,4 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Native recovery: missing scroll container waits no longer than 25 seconds; invalid scroll view transitions to return. Missing WebView or missing return URL no longer leaves the native state machine locked indefinitely; the current task is safely abandoned.
 - Completion semantics unchanged: skipped/attempted is not completed; check-in, claim selector, OK confirmation path are preserved.
 - NOT TESTED: Swift compile, build, Actions, install, and live Lazada runtime. The 25-second timeout is source-level logic only until device test confirms observer cadence and navigation behavior.
+- Follow-up source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c: recovery also handles a blocked popup when no task index is active; reloads the already-confirmed mission-list URL once if the popup overlays that list, and uses Back/list URL directly when popup is detected outside a selected task.
