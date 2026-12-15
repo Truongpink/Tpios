@@ -167,3 +167,13 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Search/game/notification/other still need dedicated handlers based on observed page controls and completion signals. Not implemented by guessing.
 - Scroll three-attempt card lookup issue remains for device/DOM verification.
 - Build and runtime NOT TESTED.
+
+
+## 2026-12-15 — CP-21: Tách Tiến trình Tool và Log chẩn đoán
+
+- Source commit: aed205ee492e7116b405143321f9b9af2767a5af.
+- Đã thêm nhãn tiến trình ngay dưới thanh tiến độ nhiệm vụ; mỗi thông báo hoạt động cập nhật trạng thái mới nhất.
+- Log được lọc: giữ Điểm danh, Nhận xu, xác nhận hoàn thành và lỗi/chặn/bỏ qua; thông báo hoạt động thông thường không còn được lưu.
+- Giữ giới hạn log 250 dòng và nút sao chép/xóa log.
+- Không đổi logic thực hiện nhiệm vụ.
+- Build/runtime NOT TESTED.
