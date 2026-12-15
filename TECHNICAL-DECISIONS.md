@@ -180,3 +180,4 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Task timeout means attempted/skipped, not completed. Claim and OK verification remain separate.
 - Affected file: TPIOSCaoXu.swift.
 - Verification: source edits and repository diff inspected; build/runtime NOT TESTED.
+- Follow-up: source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c handles popup detection even when no task index is active. On the mission-list URL it reloads once; outside the list it navigates Back or the validated list URL without requiring an active task.
