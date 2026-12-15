@@ -160,3 +160,15 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Protected: check-in method, list claim selector/flow, OK dialog handling, task classifier, and workflows were not changed.
 - Build / Actions / install / runtime: NOT RUN.
 - Remaining uncertainty: video does not expose DOM for the detail-page “Nhận” control. No claim is made that the 600-coin reward was collected. If the list card does not expose a claim control after returning, inspect a new screen recording and add only a uniquely identifiable detail-page claim handler.
+
+## 2026-12-15 — CP-18: Voucher popup blocks automation; partial task-handler expansion
+
+- Source commits: `8dcbe79c031f06d357d8d4d615cf49a392ddc3e8` and `7a20ed842e55cdc262bdd97e16f45c362a528190`.
+- User evidence: screenshot IMG_0429.jpeg shows an “Exclusive Voucher” overlay with a visible X close affordance; automation did not dismiss it and remained blocked.
+- Source root cause VERIFIED: the observer had no voucher-popup detection/close path. The task classifier had kinds beyond scroll, but both WebView and native execution guards accepted only scroll (apart from claim), so product/video/search/game/notification tasks were rejected.
+- IMPLEMENTED: visible Exclusive Voucher heading detection; search popup container for a unique explicit X/close/dismiss candidate; HID DOWN/UP with cooldown; pause normal mission processing until popup disappears. No blind tap when candidate is absent/ambiguous.
+- IMPLEMENTED: timed visit/scroll/return path now accepts product and video kinds in both WebView and native execution.
+- Still BLOCKED/unsupported: search, game, notification, and other task kinds need actual task-page DOM/action and completion evidence before safe dedicated handlers can be added.
+- Protected: check-in, list claim selector/flow, OK dialog and existing mission navigation/return logic.
+- Build / Actions / install / runtime: NOT RUN. Popup DOM selector and timed visit behavior are NOT VERIFIED on device.
+- Next: user runs the existing build workflow manually and records a short screen video showing the voucher popup and at least one product/video task. Do not claim popup closure or task completion until confirmed by the device.
