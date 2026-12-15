@@ -282,3 +282,16 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Giới hạn: tiến trình hiện hiển thị trạng thái gần nhất, không phải lịch sử nhiều dòng; log vẫn giới hạn 250 sự kiện.
 - Không thay đổi state machine, selector, thuật toán nhiệm vụ, claim/OK hoặc recovery.
 - Build / Actions / install / runtime: NOT TESTED. Cần người dùng chạy workflow thủ công và kiểm tra bố cục, nội dung tiến trình và log trên thiết bị.
+
+
+## 2026-12-15 — CP-22: Chẩn đoán chính xác Điểm danh và nhận diện thẻ nhiệm vụ
+
+- User-reported runtime evidence: selector Điểm danh báo không tìm thấy duy nhất; Product/Scroll báo không tìm đúng thẻ sau ba lần; app foreground warnings lặp; Search/Other/Game/Notification bị bỏ qua.
+- Source audit: #lazcoins-check-in-button được đọc bằng querySelector() và chỉ trả count 0/1 dựa trên phần tử đầu tiên có hiển thị. Vì vậy thông báo cũ không phân biệt selector vắng mặt, phần tử ẩn hay nhiều phần tử.
+- Implemented: check-in diagnostic now counts all matching elements and visible matches; tapping still requires exactly one visible match. Log differentiates absent, hidden, and multiple-visible cases. No blind tap or selector fallback added.
+- Implemented: after three failed mission-card matches, log now includes up to eight visible DOM mission-card titles, enabling evidence-based correction of title normalization/matching.
+- Implemented: foreground message now says the TPIOS app resigned active state; UIApplication.willResignActive is not sufficient evidence that Lazada alone lost foreground.
+- Protected: check-in HID path, claim selector/OK flow, task state machine, retry limit, timed-visit handlers, recovery and task completion rules.
+- Search/Game/Notification/Other: still unsupported. No page DOM or verified completion signals were available to implement them safely.
+- Build / Actions / install / live runtime: NOT TESTED. The supplied log remains USER-REPORTED evidence; new diagnostics require the user-run build and device test.
+- Source commits: 599c2d2a18b278117c5af88efb973d481c23a401, e49064982a653b061e517d25b11dd51581739f01.
