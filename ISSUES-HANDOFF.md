@@ -217,3 +217,15 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Follow-up source commit e6a7c70876ac1bcbef418c732ceb2933e2c3d4e5: corrected the non-optional dictionary access in the guarded check-in diagnostic path; source re-fetch confirms the final access form.
 
 - Follow-up source commit 4df7258c0647c02a2aa1f2b24d53a3268ceee99b: split the optional DOM-payload guard from the unique-visible-element guard so the diagnostic dictionary is only read after it is safely unwrapped.
+
+
+## 2026-12-15 — CP-23: Product task opens but does not select products
+
+- User-reported symptom: after entering “View any two deals”, automation does not choose a product to open/view.
+- Source root cause VERIFIED: task classifier routes “view any” to product, but the only handler is generic timed visit. `.waitingForPage` enters `.scrolling`; `.scrolling` adjusts a generic scroll container and returns to the mission list. There is no product card selection or detail-page visit loop.
+- Existing `productCards` diagnostic records text only and is insufficient to identify safe clickable product targets.
+- BLOCKED: no actual DOM/screen recording from the Lazada task page or product detail page is available. Do not invent selectors, direct-click JavaScript, or fixed coordinates.
+- Next evidence needed: a short screen recording showing the task page after it opens, visible product cards, tapping one product manually, the product detail page, and return to the task page; alternatively provide a DOM diagnostic captured from those screens. User has no PC; collect through the iPhone workflow/UI only.
+- After evidence: implement dedicated product-browse state machine with unique product selection, HID tap, detail-page verification, dwell, Back, return verification and distinct-product counter. Search + Product requires a separate search stage and remains unsupported.
+- Protected: check-in, claim selector/OK flow, generic scroll, recovery/timeouts, progress and log UI.
+- Source changes NONE. Build / Actions / install / runtime NOT TESTED.
