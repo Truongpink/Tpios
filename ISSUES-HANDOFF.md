@@ -179,3 +179,4 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - IMPLEMENTED: no-X/ambiguous popup invokes shared recovery; WebView task-page wait timeout 25s; Back then validated list URL fallback; one retry at 12s and abandon after 25s without list confirmation; native missing-scroll timeout 25s; invalid scroll enters return; missing native WebView/route releases current task.
 - Safety: no blind close tap; task timeout is skipped/attempted, never marked completed; check-in/claim/OK path not intentionally modified.
 - NOT TESTED: Swift build, Actions, install, and live runtime. Need device video to verify popup fallback, Back-less page fallback, and that next mission begins after return.
+- Follow-up source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c: popup recovery also works before a task is selected; one mission-list reload is attempted for an overlay on the list, and Back/validated list URL is used for a popup on another page.
