@@ -127,3 +127,17 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - URL list đã xác nhận được lưu thêm ở dạng đầy đủ, giữ query string và bỏ fragment; giữ trường path cũ để tương thích dữ liệu đã lưu.
 - Affected file: `TPIOSCaoXu.swift`.
 - Consequence: nếu DOM hiện tại không cung cấp nhãn/ancestor tương tác hoặc href, hệ thống sẽ không click mù; cần runtime DOM evidence để bổ sung selector chính xác.
+
+### TD-015 — Chống route Kiếm thêm cũ và bỏ qua nhiệm vụ không có handler
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED
+- Context: video ngày 2026-12-15 ghi nhận URL danh sách được thử nhưng UI vẫn ở trang Xu/Điểm danh; fallback log control DOM dạng `div`, sau đó không thấy `.mission-item-center`. Source giữ URL nhiệm vụ qua ngày và dùng synthetic `target.click()` trong fallback.
+- Decision:
+  1. Xóa URL nhiệm vụ đã lưu khi ngày nhiệm vụ thay đổi.
+  2. Chỉ thử URL lưu một lần trong mỗi lần mở trang Điểm danh; nếu không xác nhận được danh sách, chuyển sang control hiện tại.
+  3. Với control không có href, xác định điểm chạm bên trong target bằng `elementFromPoint`, gửi HID DOWN/UP qua đúng WebView window; chỉ observer thấy `.mission-item-center` mới được tính là mở danh sách.
+  4. Sau khi quét claim độc lập, nhiệm vụ không thuộc handler `scroll` hiện có được skip ngay. Lặp `scrollIntoView` tối đa 3 lần rồi skip, không đánh dấu completed.
+- Affected file: `TPIOSCaoXu.swift`.
+- Protected behavior: `tapCheckInIfNeeded`, selector/flow claim `.mission-item-btn-claim`, hộp thoại OK không đổi.
+- Consequence: nếu control hiện tại không có điểm DOM hợp lệ, WebView/HID không cùng cửa sổ hoặc overlay chặn touch, automation sẽ không giả báo thành công; cần runtime evidence để xử lý tiếp.
+- Verification: source diff reviewed; compile/build/device runtime NOT TESTED.
