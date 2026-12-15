@@ -201,3 +201,16 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Affected file: TPIOSCaoXu.swift.
 - Source commit: aed205ee492e7116b405143321f9b9af2767a5af.
 - Build/runtime NOT TESTED.
+
+
+### TD-022 — Evidence-first check-in and mission-card diagnostics
+
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED.
+- Check-in finding: the previous JavaScript used querySelector(), so it could not distinguish absent selector, hidden first match, or duplicate visible matches. The old “not uniquely found” wording overstated what the code knew.
+- Decision: count all matching nodes and visible matches; only a single visible match can proceed to the existing HID tap. Log the exact absent/hidden/ambiguous reason. Do not add speculative selector fallbacks.
+- Mission lookup finding: matching remains exact/containment-based; no live DOM was supplied to justify broadening it. On final failure, include up to eight visible mission-card titles in the diagnostic log so the next device run provides actionable evidence.
+- Lifecycle wording: UIApplication.willResignActiveNotification means the app resigns active state and does not by itself prove Lazada specifically lost foreground. Correct the message without changing pause/resume safety behavior.
+- Protected: claim selector/OK verification, task state machine, retry count, timed visit, recovery and completion criteria.
+- Search/game/notification/other remain unsupported pending page-specific DOM/actions and completion evidence.
+- Affected file: TPIOSCaoXu.swift. Source commits: 599c2d2a18b278117c5af88efb973d481c23a401, e49064982a653b061e517d25b11dd51581739f01.
+- Build/runtime NOT TESTED.
