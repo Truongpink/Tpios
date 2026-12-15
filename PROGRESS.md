@@ -158,3 +158,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - NOT TESTED: compile/build, Actions, install, live device. Runtime proof is still required.
 - Follow-up source commit 47254bb0fc65867c31616d99fc095b024fcdbc4c: added recovery when a popup appears before a task is selected; reload the mission list once if the overlay blocks the list, or navigate Back/list URL if outside a selected task.
 - Follow-up source commit e49d46fa07ac47923db8259627fa0e16f2e6c9ea: no-Back WebView pages now wait 25 seconds before loading the validated mission-list URL.
+
+## 2026-12-15 — CP-20: Product/video selection gate fixed
+
+- Source commit: `9e6b4b0914041680c4ea4420bcc30aa8db122e69`.
+- Fixed hard-coded scroll-only gate in WebView selection. It now uses the shared timed-visit capability check, which includes scroll/product/video.
+- Product/video use the existing timed-visit flow, but task-specific requirements (e.g. two product views) remain NOT VERIFIED.
+- Search/game/notification/other still need dedicated handlers based on observed page controls and completion signals. Not implemented by guessing.
+- Scroll three-attempt card lookup issue remains for device/DOM verification.
+- Build and runtime NOT TESTED.
