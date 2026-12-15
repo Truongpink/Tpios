@@ -2079,10 +2079,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     appendLog("Phục hồi: gọi WebView Back; chờ danh sách nhiệm vụ")
                 } else if let listURL = missionsPageURL.flatMap(URL.init(string:)),
                           sanitizedPageURL(listURL) != nil {
+                    guard Date().timeIntervalSince(started) >= 25 else { return }
                     webView.load(URLRequest(url: listURL))
                     lastAutomationLogIndex = -4
                     automationStartedAt = Date()
-                    appendLog("Phục hồi: không có Back; tải lại URL danh sách đã xác nhận")
+                    appendLog("Phục hồi: không có Back sau 25 giây; tải lại URL danh sách đã xác nhận")
                 } else {
                     abandonCurrentTaskAndContinue("Phục hồi thất bại: thiếu Back và URL danh sách")
                 }
