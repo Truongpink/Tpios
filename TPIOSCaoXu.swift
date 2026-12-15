@@ -874,11 +874,30 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             return
         }
         if pageURL == missionsPageURL {
-            abandonCurrentTaskAndContinue(reason + " · đang ở danh sách nhiệm vụ")
+            if recoveryNavigationAttempts == 0 {
+                recoveryNavigationAttempts = 1
+                automationStartedAt = Date()
+                webView.reload()
+                appendLog(reason + " · đang ở danh sách nhưng popup che nội dung; tải lại danh sách một lần")
+            } else if let index = automationTaskIndex, taskNames.indices.contains(index) {
+                abandonCurrentTaskAndContinue(reason + " · popup vẫn chặn tại danh sách")
+            } else {
+                appendLog(reason + " · popup vẫn chặn danh sách sau lần tải lại; không chạm ngẫu nhiên")
+            }
             return
         }
-        guard automationTaskIndex != nil else {
-            appendLog(reason + " · không có nhiệm vụ đang chạy")
+        if automationTaskIndex == nil {
+            recoveryNavigationAttempts = 0
+            if webView.canGoBack {
+                webView.goBack()
+                appendLog(reason + " · không có nhiệm vụ đang chạy; gọi Back về danh sách")
+            } else if let listURL = missionsPageURL.flatMap(URL.init(string:)),
+                      sanitizedPageURL(listURL) != nil {
+                webView.load(URLRequest(url: listURL))
+                appendLog(reason + " · không có Back; tải URL danh sách đã xác nhận")
+            } else {
+                appendLog(reason + " · thiếu Back và URL danh sách; không thể điều hướng tự động")
+            }
             return
         }
         if let index = automationTaskIndex { attemptedTaskIndices.insert(index) }
