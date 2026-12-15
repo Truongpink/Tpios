@@ -1070,7 +1070,14 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         guard sessionActive, automationEnabled, hasCheckInCard,
               let pageURL, pageURL == checkInPageURL,
               lastCheckInTapURL != pageURL else { return }
-        guard let entryPoint, (entryPoint["count"] as? Int) == 1,
+        guard let entryPoint else {
+            if lastMissionEntryPromptURL != pageURL {
+                lastMissionEntryPromptURL = pageURL
+                appendLog("Điểm danh: không nhận được dữ liệu DOM của selector; chưa tự chạm")
+            }
+            return
+        }
+        guard (entryPoint["count"] as? Int) == 1,
               let x = entryPoint["x"] as? Double,
               let y = entryPoint["y"] as? Double else {
             if lastMissionEntryPromptURL != pageURL {
