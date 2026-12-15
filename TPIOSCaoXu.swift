@@ -1077,7 +1077,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 lastMissionEntryPromptURL = pageURL
                 let reason = entryPoint["reason"] as? String ?? "unknown"
                 let total = entryPoint["totalCount"] as? Int ?? 0
-                let visibleCount = entryPoint?["count"] as? Int ?? 0
+                let visibleCount = entryPoint["count"] as? Int ?? 0
                 if reason == "multiple_visible" {
                     appendLog("Điểm danh: selector có \(visibleCount) nút đang hiển thị; chưa tự chạm")
                 } else if reason == "present_but_hidden" {
