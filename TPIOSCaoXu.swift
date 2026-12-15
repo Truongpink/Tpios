@@ -80,6 +80,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private var hasCurrentMissionSnapshot = false
     private var missionDayKey = ""
     private var lastMissionScrollSignature: String?
+    private var lastVoucherPopupAttemptAt: Date?
+    private var lastVoucherPopupLogSignature: String?
 
     private let stateKey = "TPIOSCaoXuObservedState"
     private let logKey = "TPIOSCaoXuLogs"
@@ -706,6 +708,43 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               return (document.querySelector('#lazcoins-check-in-button') && visible(document.querySelector('#lazcoins-check-in-button'))) || Array.from(document.querySelectorAll('.lazcoins-checkin-card')).some(visible) ||
                 (/điểm danh/i.test(bodyText) && /nhận xu/i.test(bodyText));
             })(),
+            voucherPopup: (() => {
+              const heading = Array.from(document.querySelectorAll('body *'))
+                .filter(visible)
+                .filter(e => {
+                  const t = normTap(e.innerText || e.textContent);
+                  return t === 'exclusive voucher' || (t.includes('exclusive voucher') && t.length < 100);
+                })
+                .sort((a,b) => (a.innerText || a.textContent || '').length - (b.innerText || b.textContent || '').length)[0];
+              if (!heading) return {status:'none'};
+              let root = heading;
+              for (let depth = 0; depth < 8 && root.parentElement; depth++) {
+                const marker = (root.getAttribute('role') || '').toLowerCase() === 'dialog' ||
+                  root.getAttribute('aria-modal') === 'true' ||
+                  /modal|popup|voucher|overlay/i.test(String(root.className || '') + ' ' + (root.id || ''));
+                if (marker) break;
+                root = root.parentElement;
+              }
+              const controls = Array.from(root.querySelectorAll(
+                'button,[role="button"],[aria-label],[title],[onclick],a,[class*="close"],[class*="dismiss"],[id*="close"],[id*="dismiss"]'
+              )).filter(visible);
+              const closes = controls.filter(e => {
+                const label = normTap(e.innerText || e.textContent || e.getAttribute('aria-label') || e.getAttribute('title'));
+                const marker = String(e.className || '') + ' ' + (e.id || '');
+                return /^(x|×|✕|✖|close|dismiss|đóng|đóng lại)$/.test(label) ||
+                  /close|dismiss/i.test(marker);
+              }).map(e => {
+                const r = e.getBoundingClientRect();
+                return {x:r.left+r.width/2,y:r.top+r.height/2,area:r.width*r.height};
+              }).filter(p => p.x >= 0 && p.y >= 0 && p.x <= innerWidth && p.y <= innerHeight)
+                .sort((a,b) => a.area - b.area);
+              const unique = [];
+              for (const point of closes) {
+                if (!unique.some(p => Math.abs(p.x-point.x) < 4 && Math.abs(p.y-point.y) < 4)) unique.push(point);
+              }
+              if (unique.length !== 1) return {status:unique.length ? 'ambiguous_close' : 'close_not_found'};
+              return {status:'ready',x:unique[0].x,y:unique[0].y,signature:'exclusive-voucher'};
+            })(),
             hasMissionsPage: Array.from(document.querySelectorAll('.mission-item-center')).some(visible),
             hasOpenMissionsControl: missionEntryPoint.count === 1,
             missionEntryPoint: missionEntryPoint,
@@ -716,6 +755,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             guard let self, self.sessionActive else { return }
             var hasMissionsPage = false
             if let payload = result as? [String: Any] {
+                if self.handleVoucherPopupIfNeeded(in: webView, payload: payload) { return }
                 let manualTaps = payload["manualTargetTaps"] as? [[String: Any]] ?? []
                 for tap in manualTaps {
                     let kind = tap["kind"] as? String ?? "Nút mục tiêu"
@@ -803,6 +843,69 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             )
             self.driveAutomation(in: webView)
         }
+    }
+
+    private func handleVoucherPopupIfNeeded(in webView: WKWebView, payload: [String: Any]) -> Bool {
+        guard let popup = payload["voucherPopup"] as? [String: Any],
+              let status = popup["status"] as? String else { return false }
+        if status == "none" {
+            lastVoucherPopupAttemptAt = nil
+            lastVoucherPopupLogSignature = nil
+            return false
+        }
+        guard automationEnabled else { return true }
+        let signature = "exclusive-voucher-\(status)"
+        if status != "ready" {
+            if lastVoucherPopupLogSignature != signature {
+                lastVoucherPopupLogSignature = signature
+                appendLog(status == "ambiguous_close"
+                    ? "Popup Exclusive Voucher: có nhiều nút đóng; không chạm để tránh nhầm"
+                    : "Popup Exclusive Voucher: chưa nhận diện được nút X; tạm dừng thao tác nhiệm vụ")
+            }
+            return true
+        }
+        if let last = lastVoucherPopupAttemptAt, Date().timeIntervalSince(last) < 2.5 { return true }
+        guard let x = popup["x"] as? Double, let y = popup["y"] as? Double,
+              let window = webView.window,
+              let hidWindow = TPIOSAutoClickEngine.appWindow(),
+              hidWindow === window,
+              TPIOSAutoClickEngine.backendAvailable() else {
+            if lastVoucherPopupLogSignature != signature + "-hid" {
+                lastVoucherPopupLogSignature = signature + "-hid"
+                appendLog("Popup Exclusive Voucher: HID/WebView chưa sẵn sàng; chưa chạm nút X")
+            }
+            return true
+        }
+        let webPoint = CGPoint(x: x, y: y)
+        guard webView.bounds.insetBy(dx: 1, dy: 1).contains(webPoint) else {
+            appendLog("Popup Exclusive Voucher: nút X nằm ngoài WebView; chưa chạm")
+            return true
+        }
+        let windowPoint = webView.convert(webPoint, to: window)
+        guard window.bounds.insetBy(dx: 1, dy: 1).contains(windowPoint) else { return true }
+        lastVoucherPopupAttemptAt = Date()
+        webView.evaluateJavaScript("window.__tpiAutoTouchUntil = Date.now() + 1500")
+        guard TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: true) else {
+            appendLog("Popup Exclusive Voucher: HID DOWN lỗi; chưa đóng được")
+            return true
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            let released = TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: false)
+            guard let self else { return }
+            guard released else {
+                self.appendLog("Popup Exclusive Voucher: HID UP lỗi; tạm dừng automation")
+                self.automationEnabled = false
+                self.refresh()
+                return
+            }
+            self.appendLog("Popup Exclusive Voucher: đã chạm vị trí X; đang chờ xác nhận popup biến mất")
+        }
+        return true
+    }
+
+    private func supportsTimedVisitHandler(for taskName: String) -> Bool {
+        let kind = missionKind(for: taskName)
+        return kind == "scroll" || kind == "product" || kind == "video"
     }
 
     private func captureLazadaPageURLs(pageURL: String?, navigationURL: String?, hasCheckInCard: Bool,
@@ -1241,7 +1344,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
             let actionLabel = normalizedTaskText(nativeText(in: button)).lowercased()
             let isClaim = actionLabel == "nhận" || actionLabel == "nhận xu"
-            guard isClaim || missionKind(for: taskName) == "scroll" else {
+            guard isClaim || supportsTimedVisitHandler(for: taskName) else {
                 attemptedTaskIndices.insert(index)
                 automationScanCursor = (index + 1) % max(1, taskNames.count)
                 automationTaskIndex = nil
@@ -1745,7 +1848,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         })
                     } ?? taskName
                     let clickedTaskIndex = self.taskNames.firstIndex(of: clickedTaskName) ?? index
-                    guard action == "claim" || self.missionKind(for: clickedTaskName) == "scroll" else {
+                    guard action == "claim" || self.supportsTimedVisitHandler(for: clickedTaskName) else {
                         self.attemptedTaskIndices.insert(clickedTaskIndex)
                         self.automationScanCursor = (clickedTaskIndex + 1) % max(1, self.taskNames.count)
                         self.automationTaskIndex = nil
