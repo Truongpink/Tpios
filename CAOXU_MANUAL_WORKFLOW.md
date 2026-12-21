@@ -115,3 +115,8 @@ Payload có URL dạng origin + path (bỏ query/hash), page title, headings, mi
 Bảo vệ dữ liệu: không đọc cookie, localStorage, sessionStorage, mật khẩu hoặc giá trị form thông thường; search query bị giới hạn độ dài và loại bỏ nếu giống email/số điện thoại; text có email/số điện thoại được che; không lưu toàn bộ HTML hoặc toàn bộ body text. Snapshot giới hạn 40 event; dữ liệu chỉ nằm trong bộ nhớ phiên của app, không upload server. Nếu có nhiều WKWebView Lazada cùng phù hợp, capture ghi lỗi mơ hồ thay vì chọn ngẫu nhiên.
 
 Giới hạn: nhãn sự kiện do người dùng chọn, không phải hệ thống tự xác định page type. DOM snapshot là dữ liệu tại thời điểm bấm; thao tác thủ công giữa hai snapshot không tự được ghi lại.
+
+
+## CP-29 — Build repair note (2026-12-22)
+
+The CP-28 DOM discovery implementation initially failed the Swift compile stage in Actions run #309. The two blocking errors were a complex connectedScenes/window expression that exceeded the compiler's type-checking budget and use of NSStringFromCGRect. Both were corrected in source commit 71b97a42d45ae080b4e56a72a654e919342e4b65 by splitting scene/window enumeration into typed steps and using NSCoder.string(for:). This note does not change the observed manual Lazada workflow or establish build/runtime success.
