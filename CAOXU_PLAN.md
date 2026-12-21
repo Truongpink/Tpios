@@ -312,3 +312,20 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Search tasks remain a separate unsupported flow; do not conflate Search + Product with Product-only.
 - Protected: check-in, claim selector/OK confirmation, task state machine timeout/recovery, current progress/log UI, and generic scroll handler.
 - Source changes: NONE (intentionally blocked pending DOM evidence). Build/runtime: NOT TESTED.
+
+
+## 2026-12-21 — CP-24: Tiếp nhận video quy trình cào xu thủ công và audit toàn bộ handler
+
+- User-provided primary evidence: GitHub issue comment https://github.com/Truongpink/Tpios/issues/1#issuecomment-7909242818; attachment URL https://github.com/user-attachments/assets/5ebdcc68-3ad2-4bd2-a3e0-4b75c4159dc4.
+- VERIFIED: GitHub issue API confirms comment 7909242818 contains the video attachment URL. The preceding comment 7909220737 reports a failed upload; the linked comment itself has a valid attachment reference.
+- BLOCKED: the GitHub connector returns the attachment URL but cannot fetch the binary media; web access to the attachment endpoint is also unavailable in this environment. Therefore the video contents, individual gestures, screens, timings and completion signals have NOT been observed. This checkpoint stores the original evidence reference, not a transcript of the video.
+- ECC Shin v1.0 master instructions re-read. Applied Verify First–Act Second, evidence classification, minimal change and no false test claims.
+- VERIFIED source audit in TPIOSCaoXu.swift: observer polls every 2 seconds; WebView observer captures page headings, interactive labels, mission titles and a text-only `productCards` diagnostic. That diagnostic does not provide product href/identity or detail-page verification.
+- VERIFIED source audit: `missionKind` classifies search/game/video/notification/product/scroll/other. `supportsTimedVisitHandler` only admits scroll/product/video. Both WebView and native timed-visit paths transition to generic scrolling; they do not implement product selection or product-detail visit counting. Search/game/notification/other do not have dedicated task handlers.
+- VERIFIED source audit: check-in uses unique-visible `#lazcoins-check-in-button` evidence before HID; mission selection uses visible mission cards/action controls; claim path scans for `.mission-item-btn-claim` and confirmation flow. These are source-level observations, not device runtime proof.
+- USER-REPORTED (prior runtime logs): mission-card lookup failures, check-in selector absent in observed DOM, unsupported Search/Game/Notification/Other and repeated app resign-active messages.
+- ROOT CAUSE confirmed for CP-23: Product tasks currently use generic timed-scroll, not product browsing. The exact Lazada UI sequence and selectors must be extracted from the actual video before implementing handlers.
+- Decision: no source code changed in CP-24 because the core manual workflow video is not readable by the current tool. Do not infer task actions, selector names, coordinates, wait durations, or success conditions from the attachment URL alone.
+- Required next evidence: upload the MP4 directly into this ChatGPT conversation as a video/file attachment so its frames can be inspected. Once available, transcribe the full manual sequence and compare every step against the current source before modifying handlers.
+- Protected: check-in, mission claim selector and OK confirmation, current progress/log UI, state persistence, timeout/recovery and generic scroll behavior. No refactor or workflow changes.
+- Build / GitHub Actions / install / runtime: NOT RUN.
