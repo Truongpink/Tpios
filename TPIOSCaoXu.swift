@@ -2440,18 +2440,23 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
     private func domCaptureRoots() -> [(window: UIWindow, root: UIView)] {
         let overlayLevel = self.window?.windowLevel ?? UIWindow.Level.alert + 1
-        let windows = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .filter { $0.activationState == .foregroundActive }
-            .flatMap { $0.windows }
-            .filter {
-                $0 !== self.window &&
-                !$0.isHidden &&
-                $0.alpha > 0.01 &&
-                $0.windowLevel < overlayLevel &&
-                $0.rootViewController != nil &&
-                $0.bounds.width > 1 && $0.bounds.height > 1
-            }
+        let scenes: [UIWindowScene] = UIApplication.shared.connectedScenes.compactMap {
+            $0 as? UIWindowScene
+        }
+        var foregroundWindows: [UIWindow] = []
+        for scene in scenes {
+            guard scene.activationState == .foregroundActive else { continue }
+            foregroundWindows.append(contentsOf: scene.windows)
+        }
+        let windows: [UIWindow] = foregroundWindows.filter { window in
+            window !== self.window &&
+            !window.isHidden &&
+            window.alpha > 0.01 &&
+            window.windowLevel < overlayLevel &&
+            window.rootViewController != nil &&
+            window.bounds.width > 1 &&
+            window.bounds.height > 1
+        }
 
         return windows.compactMap { window in
             var controller = window.rootViewController
@@ -2884,7 +2889,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     "path": url?.path ?? "",
                     "has_url": url != nil,
                     "can_go_back": webView.canGoBack,
-                    "visible_frame": NSStringFromCGRect(visibleFrame),
+                    "visible_frame": NSCoder.string(for: visibleFrame),
                     "visible_area_ratio": Double(visibleArea / windowArea),
                     "window_level": Double(entry.window.windowLevel.rawValue),
                     "window_is_key": entry.window.isKeyWindow,
