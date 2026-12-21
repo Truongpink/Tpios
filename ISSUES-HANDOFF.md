@@ -273,3 +273,15 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Privacy limits: no cookies/storage/passwords/general form values; email/phone redaction; URL query/hash removed; no full HTML/body dump; no server upload.
 - NOT TESTED: compile/build/Actions/install/device runtime. No claim that the capture UI or DOM payload has been verified on the iPhone.
 - Next: user runs the build workflow manually, opens Lazada, records each screen type and copies the JSON output. Use that evidence to implement only confirmed selectors and navigation.
+
+
+## 2026-12-22 — CP-28 handoff: broadened DOM view discovery
+
+- Starting source: CP-27 main HEAD b47f862080154d54673592bfc894e8548a428839.
+- VERIFIED root cause in source: CP-27 searched only the chosen normal-level root and accepted WKWebViews only when URL host contained `lazada`. This can miss a WebView with a different host, a temporarily nil URL, or content in another foreground window. The two supplied capture errors do not prove the search screen is native.
+- VERIFIED architecture: TPIOS uses a dedicated pass-through overlay window at `.alert + 1`; the capture scan excludes the overlay and searches content windows below it.
+- Implemented in `TPIOSCaoXu.swift`, commit 3c4e1801189ef2ba0d9534b94309c16a9024063: enumerate foreground content windows, inspect visible WKWebViews independent of host, select only a unique large/dominant candidate, and refuse ambiguous selection.
+- If no WebView is found, capture error now includes native view hierarchy class/count summary. No visible labels/text, search query, or input values are read in this fallback summary.
+- Successful WebView capture includes discovery metadata; URL query/hash stripping and existing DOM payload privacy bounds remain.
+- NOT TESTED: Swift compile/build/Actions/install/device runtime. Do not report the actual search screen as native or WebView until CP-28 JSON is returned from the iPhone.
+- User verification: manually open the search screen, choose “Kết quả tìm kiếm”, tap “Ghi nhận DOM màn hình này”, then copy JSON. No automation start/tap/scroll/claim is involved.
