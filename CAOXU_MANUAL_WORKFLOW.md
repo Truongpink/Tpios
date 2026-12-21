@@ -1,0 +1,90 @@
+# Quy trình cào xu Lazada thủ công — trích xuất từ video GitHub
+
+**Nguồn chính:** [Issue #1, comment 7909242818](https://github.com/Truongpink/Tpios/issues/1#issuecomment-7909242818)  
+**Video:** tệp MP4 đính kèm trong comment, đã tải bằng GitHub user-content tool và xem trực tiếp.  
+**Thời lượng:** 362,1 giây (6 phút 2 giây), 10 fps, 464 × 848.  
+**Phạm vi:** ghi lại những gì nhìn thấy trên màn hình; không suy diễn DOM selector hoặc URL nội bộ.
+
+## Quy trình quan sát được
+
+### 1. Vào trang Xu và mở Nhiệm vụ hôm nay
+- Mở Lazada, vào trang Xu/LazCoins.
+- Danh sách Nhiệm vụ hôm nay hiển thị các thẻ nhiệm vụ, tiến độ dạng `0/n`, mức Xu và nút hành động `Thực hiện` hoặc `Tìm kiếm`.
+- Có nhiều nhiệm vụ khác loại; phải xử lý theo đúng loại, không dùng một thao tác cuộn chung cho tất cả.
+
+### 2. Nhiệm vụ xem sản phẩm — “Tìm sản phẩm bạn đang rất muốn mua! / View any two deals”
+- Tại khoảng 40 giây, thẻ hiển thị tiến độ `0/2`, thưởng 800 Xu.
+- Chạm `Thực hiện` mở trang danh sách sản phẩm có tiêu đề “Coins Mission JFY”.
+- Chọn một sản phẩm trong danh sách để mở trang chi tiết sản phẩm.
+- Trở lại danh sách sản phẩm, chọn một sản phẩm khác.
+- Video thể hiện bong bóng tiến độ `Xem 1 sản phẩm`, sau đó `Xem 2 sản phẩm`; sau lượt thứ hai Lazada hiển thị thông báo hoàn thành nhiệm vụ và nút `Nhận`.
+- Kết luận quan sát: nhiệm vụ yêu cầu các lượt xem trang chi tiết sản phẩm, không phải chỉ mở danh sách hoặc cuộn trang. Mỗi lượt phải là một sản phẩm khác nhau và phải xác nhận đã vào trang chi tiết.
+
+### 3. Nhiệm vụ tìm kiếm + xem sản phẩm — ví dụ “Tìm 'cáp sạc type c' & Xem 3 sản phẩm”
+- Thẻ nhiệm vụ hiển thị từ khóa tìm kiếm và số sản phẩm cần xem; nút hành động là `Tìm kiếm`.
+- Chạm `Tìm kiếm` mở trang kết quả tìm kiếm với từ khóa nhiệm vụ đã được điền sẵn.
+- Từ trang kết quả, mở trang chi tiết các sản phẩm; quay lại kết quả để chọn sản phẩm tiếp theo.
+- Video thể hiện ba lượt sản phẩm khác nhau và ở cuối video thẻ nhiệm vụ hiển thị `3/3`.
+- Một nhiệm vụ tìm kiếm khác với từ khóa “ăn vặt” và yêu cầu xem 2 sản phẩm cũng xuất hiện trong danh sách; video cho thấy trang kết quả của từ khóa đó.
+- Kết luận quan sát: tìm kiếm và xem sản phẩm là hai giai đoạn nối tiếp. Không được đánh dấu hoàn thành chỉ vì trang kết quả tìm kiếm đã mở.
+
+### 4. Nhiệm vụ xem gian hàng — “Xem 3 gian hàng giảm Xu xịn”
+- Chạm `Thực hiện` mở trang thương hiệu “LazCoins x Brands”.
+- Chọn các thương hiệu/gian hàng khác nhau để mở trang cửa hàng.
+- Video hiển thị các cửa hàng như ATH Lighting Store và Elmich Vietnam; sau khi đủ ba lượt, thẻ nhiệm vụ hiển thị `3/3` và nút `Nhận`.
+- Kết luận quan sát: đây là nhiệm vụ ghé thăm nhiều gian hàng khác nhau, không phải cuộn một trang sản phẩm bất kỳ.
+
+### 5. Nhiệm vụ ghé thăm theo thời lượng
+Video có các nhiệm vụ riêng:
+- “Lượt trang LazAffiliates trong 15 giây” — mở trang LazAffiliates; màn hình có bộ đếm lượt xem.
+- “Lượt xem sản phẩm mới trong 10 giây” — mở trang “New Assortment”; bộ đếm 400 Xu hiển thị trên trang.
+- “Xem trang mua sắm LazMall” — mở trang LazMall với danh sách sản phẩm.
+- “Lướt trang Siêu Tiết Kiệm” — xuất hiện trong danh sách nhiệm vụ.
+- Những nhiệm vụ này cần xác minh đúng trang đích và đủ thời lượng; không được coi một trang bất kỳ là hợp lệ chỉ vì URL đã đổi.
+
+### 6. Nhiệm vụ trò chơi
+- Video hiển thị “Chơi Merge Boss trong 10s” và “Chơi GogoMatch ngay!”.
+- Merge Boss mở màn hình trò chơi riêng; video cho thấy màn hình bàn chơi, trạng thái trò chơi và màn hình phần thưởng.
+- Không suy ra rằng chỉ mở game là đủ; điều kiện hoàn thành phải được xác nhận từ trạng thái nhiệm vụ Lazada sau khi quay lại.
+- Không tự động chạm các ô trò chơi theo tọa độ cố định khi chưa có bằng chứng về luật chơi và trạng thái bàn.
+
+### 7. Nhiệm vụ điểm danh / thông báo
+- “Xem Thử Thách Đăng Nhập!” mở trang “Thử Thách Check-in”.
+- Trang có nút `Check-in ngay`; sau thao tác, video hiển thị màn hình chúc mừng/phần thưởng.
+- “Nhận Thông Báo Điểm Danh Hằng Ngày” là một thẻ nhiệm vụ riêng. Không được tự cấp quyền thông báo hệ thống nếu chưa có xác nhận rõ ràng từ người dùng.
+
+### 8. Nhận thưởng
+- Khi Lazada xác nhận nhiệm vụ hoàn thành, thẻ nhiệm vụ đổi sang trạng thái có nút `Nhận`.
+- Chạm `Nhận` có thể xuất hiện hộp thoại chúc mừng và nút `OK`.
+- Chỉ đánh dấu hoàn thành sau khi giao diện Lazada xác nhận đã nhận thưởng/trạng thái nhiệm vụ đã đổi; không suy ra từ việc đã chạm nút.
+
+## Đối chiếu với source hiện tại
+
+### VERIFIED — thiếu handler
+- `missionKind` phân loại product/search/game/notification/video/scroll/other, nhưng chưa có loại store riêng.
+- `supportsTimedVisitHandler` chỉ cho phép scroll/product/video.
+- Product hiện đi vào generic timed-scroll; không có vòng lặp chọn N sản phẩm, xác minh trang chi tiết, quay lại danh sách và đếm sản phẩm khác nhau.
+- Search hiện bị từ chối do chưa có handler; không có giai đoạn search → results → product detail visits.
+- Store task “Xem 3 gian hàng giảm Xu xịn” không có handler riêng.
+- Game/notification/widget/DailyRewards và một số nhiệm vụ khác chưa có handler riêng.
+- Script observer tạo `missionActions` và `productCards`, nhưng `missionActions` không được trả về payload và `productCards` chỉ là text snippets; cả hai hiện không được dùng để chọn sản phẩm an toàn.
+
+### VERIFIED — phần đã có và cần bảo vệ
+- Mission card selector `.mission-item-center`, các action `.mission-item-btn-go` / `.mission-item-btn-claim`.
+- Quét claim độc lập, xác minh hộp thoại OK, check-in unique-visible gate, popup recovery.
+- Timeout/recovery, persistence và UI Tiến trình/Log.
+- Đây là bằng chứng source-level, không phải xác nhận runtime.
+
+## Giới hạn bằng chứng
+- Video cung cấp chuỗi thao tác màn hình và tiến độ nhiệm vụ, nhưng không chứa DOM tree, href, selector, accessibility identifiers hoặc API response.
+- Vì vậy chưa thể khẳng định selector sản phẩm/gian hàng cụ thể hoặc điều kiện DOM chính xác của trang chi tiết.
+- Không được tự đặt selector, URL, tọa độ hoặc thời lượng chờ ngoài dữ liệu nhìn thấy. Bước kỹ thuật tiếp theo là bổ sung chẩn đoán DOM có giới hạn để lấy href/class/tiêu đề của các card hiển thị trong chính WebView, sau đó mới triển khai click tự động.
+
+## Mốc thời gian tham khảo
+- 00:40–00:50: danh sách nhiệm vụ Product, Search, Store và các nhiệm vụ khác.
+- 00:55–01:10: Coins Mission JFY, mở sản phẩm, tiến độ 1/2 → 2/2 và hoàn thành nhiệm vụ.
+- 01:15–01:25: LazCoins x Brands và mở các gian hàng.
+- 01:20–01:45: các nhiệm vụ tìm kiếm; kết quả từ khóa “ăn vặt”.
+- 02:50–03:05: Merge Boss và Thử Thách Check-in.
+- 03:10–03:35: LazAffiliates, trang New Assortment và nhiệm vụ ghé thăm theo thời lượng.
+- 06:00: hai nhiệm vụ sản phẩm hiển thị hoàn thành 2/2 và 3/3.
