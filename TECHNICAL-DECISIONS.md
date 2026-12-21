@@ -241,3 +241,13 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - After the video is accessible: map each observed action to source state, classify task-specific completion signals, then implement only the verified missing handlers with minimal diffs.
 - Preserve check-in unique-visible gate, `.mission-item-btn-claim`, OK confirmation, progress/log, state persistence, timeout/recovery and generic scroll behavior.
 - Build/runtime NOT TESTED.
+
+
+### TD-025 — Video workflow verified; product/store automation requires DOM evidence
+
+- Status: VIDEO SCREEN FLOW VERIFIED / DOM CONTRACT NOT YET VERIFIED / DIAGNOSTIC SOURCE PATCH COMMITTED.
+- Source video: GitHub issue comment 7909242818, attachment `5ebdcc68-3ad2-4bd2-a3e0-4b75c4159dc4.mp4`; 362.1 seconds. Full observed sequence documented in `CAOXU_MANUAL_WORKFLOW.md`.
+- Product contract observed: open product listing, tap a distinct product card, verify detail page, return to listing, repeat until required count; task progress/claim is the completion authority. Search contract: search button opens prefilled query results, then same product-detail loop. Store contract: open brand directory, visit three distinct store pages, verify task progress.
+- Source change: observer now returns missionActions and captures visible image-link metadata/productCandidates; emits a single bounded DOM diagnostic per task/page. No action is taken from these candidates yet.
+- Decision: do not implement click selectors or completion counters until device DOM confirms href/card structure, detail-page marker, and distinct product/store identity. This avoids tapping promotional banners, repeating the same item, or falsely claiming completion.
+- Preserve existing check-in/claim/OK/recovery and timed-scroll paths. Build/runtime NOT TESTED.
