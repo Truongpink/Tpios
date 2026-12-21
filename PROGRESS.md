@@ -266,3 +266,5 @@ Never infer build success from a successful source commit. Never infer runtime s
 - IMPLEMENTED: source commit 71b97a42d45ae080b4e56a72a654e919342e4b65. Scene/window enumeration is now split into typed steps; CGRect formatting uses NSCoder.string(for:); two unused counters removed.
 - Workflow audit: .github/workflows/build.yml stages are correctly gated by shell failure; package/upload were skipped because Swift compilation failed. .github/workflows/backup-release.yml correctly gates releases on a successful build and was not itself the root cause. Workflow files unchanged.
 - NOT TESTED: post-fix build, dylib artifact, backup release, install/device runtime. No Actions run was triggered by this repair.
+
+- Follow-up cleanup commit: 82ba542ba6c0fc7446ff94cdcd2338b353c479f7 removes the two unused local counters that remained in the Lazada observer after the first repair. This is warning cleanup only; no automation behavior changed.
