@@ -230,3 +230,14 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Search + Product is a separate two-stage task and remains unsupported until its search input/result controls and completion evidence are observed.
 - Protected: check-in, claim/OK, generic scroll, timeout/recovery and UI.
 - Source unchanged; build/runtime NOT TESTED.
+
+
+### TD-024 — Manual workflow attachment must be readable before automation changes
+
+- Status: SOURCE AUDIT VERIFIED / VIDEO CONTENT BLOCKED / NO SOURCE CHANGE.
+- Primary evidence reference: https://github.com/Truongpink/Tpios/issues/1#issuecomment-7909242818 (attachment `5ebdcc68-3ad2-4bd2-a3e0-4b75c4159dc4`). GitHub API exposes the comment and URL, but the attachment binary is inaccessible to the available GitHub/web retrieval tools.
+- Source findings: `missionKind` classifies all current task families; only scroll/product/video pass `supportsTimedVisitHandler`. Both execution paths use generic scrolling. Product has no unique card selection, product-detail navigation verification, per-product dwell/count, or return-and-repeat loop. Search/Game/Notification/Other have no dedicated handlers. `productCards` is text-only diagnostic data.
+- Decision: do not infer manual steps from the attachment filename/link. No guessed selectors, coordinates, URLs, dwell times, or completion rules. Require the MP4 to be uploaded directly into the chat for visual inspection.
+- After the video is accessible: map each observed action to source state, classify task-specific completion signals, then implement only the verified missing handlers with minimal diffs.
+- Preserve check-in unique-visible gate, `.mission-item-btn-claim`, OK confirmation, progress/log, state persistence, timeout/recovery and generic scroll behavior.
+- Build/runtime NOT TESTED.
