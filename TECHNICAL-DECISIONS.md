@@ -251,3 +251,14 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Source change: observer now returns missionActions and captures visible image-link metadata/productCandidates; emits a single bounded DOM diagnostic per task/page. No action is taken from these candidates yet.
 - Decision: do not implement click selectors or completion counters until device DOM confirms href/card structure, detail-page marker, and distinct product/store identity. This avoids tapping promotional banners, repeating the same item, or falsely claiming completion.
 - Preserve existing check-in/claim/OK/recovery and timed-scroll paths. Build/runtime NOT TESTED.
+
+
+### TD-026 — Resolve native return target by Lazada WebView identity
+
+- Date: 2026-12-22.
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED.
+- Context: native return recovery previously required exactly one WKWebView in the foreground app window. This can reject a valid Lazada WebView when the app contains additional WebViews.
+- Decision: filter to visible, non-zero WKWebViews in the same window; prefer the unique Lazada WebView matching the previously validated mission-list URL, then a unique Lazada WebView with Back history, then a unique Lazada WebView. Preserve safe abandonment when the result remains ambiguous.
+- Evidence: source previously counted all WebViews without checking host or visibility; Apple documents WKWebView's own back-forward list and goBack().
+- References: https://developer.apple.com/documentation/webkit/wkwebview ; https://developer.apple.com/documentation/webkit/wkwebview/goback%28%29.
+- Consequence: selection is more specific but still requires on-device validation. This does not implement Product/Search/Store task behavior.
