@@ -341,3 +341,18 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Lý do chưa bật auto-click Product/Search/Store: chưa có bằng chứng DOM runtime về card link thật, detail-page marker và store identity. Không đoán selector/URL/tọa độ; bước tiếp theo dùng diagnostic log từ lần chạy thiết bị để triển khai handler có xác minh.
 - Bảo vệ: check-in, claim `.mission-item-btn-claim`, OK confirmation, recovery, state persistence, progress/log, generic timed-scroll không bị thay đổi.
 - Build / Actions / install / runtime: NOT RUN.
+
+
+## 2026-12-22 — CP-26: Video-first audit và sửa chọn WebView khi Native quay lại
+
+- Starting main: 748392ec1b188ed7bf8742e60e9fc61dbba09117.
+- ECC: đã đọc lại ECC Shin Universal v1.0 master instructions; áp dụng Verify First–Act Second, evidence labels, minimal diff và báo cáo tách RESEARCHED / IMPLEMENTED / VERIFIED.
+- Primary behavior spec: video GitHub comment 7909242818 và CAOXU_MANUAL_WORKFLOW.md. Không dùng log lỗi làm đặc tả hành vi.
+- VERIFIED source gap: Product/Video/Scroll hiện cùng dùng generic timed-scroll; không có product detail loop. Search và Store không có handler. Video xác nhận yêu cầu hành vi nhưng không cung cấp selector/href/accessibility identity để chọn đúng card.
+- IMPLEMENTED: native return recovery không còn đòi hỏi tổng số WKWebView trong cửa sổ phải bằng đúng một. Chọn theo thứ tự: WebView Lazada khớp URL danh sách đã xác nhận; WebView Lazada duy nhất có Back history; WebView Lazada duy nhất. Nếu không xác định duy nhất, vẫn bỏ qua an toàn.
+- Source commit: 71844ca830e171614e5d568bf391327a112b8ce2.
+- Internet research: Apple WKWebView navigation and goBack docs: https://developer.apple.com/documentation/webkit/wkwebview ; https://developer.apple.com/documentation/webkit/wkwebview/goback%28%29.
+- NOT IMPLEMENTED: product selection/detail/repeat; Search → results → product views; three distinct store visits; dedicated game/notification/widget/DailyRewards/voucher flows. These need reliable target identification and completion evidence beyond what the video alone exposes.
+- Protected: HID DOWN/UP, check-in, claim/OK, state persistence, observer cadence, task progress/log UI, popup recovery and generic timed-scroll.
+- Build / Actions / install / device runtime: NOT RUN. User runs workflow and device validation.
+- Next: implement dedicated task state machines only where the target can be identified and verified without guessed selectors; do not use generic scrolling as a substitute for Product/Search/Store.
