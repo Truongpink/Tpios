@@ -378,3 +378,13 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Privacy: discovery chỉ ghi class, host/path, frame/diện tích, window metadata; URL an toàn loại query/hash; không đọc cookie/storage/password/form values; không upload.
 - NOT TESTED: Swift compile, build, Actions, install và capture runtime trên iPhone. Không kết luận màn hình tìm kiếm thực tế là native hay WebView cho đến khi có JSON CP-28 từ thiết bị.
 - Next: người dùng tự build, mở đúng màn hình tìm kiếm, chọn “Kết quả tìm kiếm”, bấm ghi DOM và gửi JSON. Chỉ sau đó mới xác định được loại view và selector thực tế.
+
+
+## 2026-12-22 — CP-29: Fix compile errors from CP-28 DOM discovery
+
+- Starting main: CP-28 commit 13584b9222be20383d5a6ee23771018492cfac22; failing build run #309 (run ID 50929863307).
+- VERIFIED build log: Objective-C compilation succeeded. Swift compilation failed at TPIOSCaoXu.swift:2443 because the chained connectedScenes/window expression exceeded Swift type-checking limits, and at line 2887 because NSStringFromCGRect is unavailable in Swift 3+.
+- IMPLEMENTED source commit: 71b97a42d45ae080b4e56a72a654e919342e4b65. Split scene/window discovery into explicitly typed intermediate values and a simple loop; replaced NSStringFromCGRect with NSCoder.string(for:); removed two unused local counters introduced in the native-view summary path.
+- Workflow audit: build.yml correctly compiles Objective-C then Swift, packages and uploads the dylib only after successful compilation. backup-release.yml intentionally refuses to create a backup release without a successful build for the current or parent commit. No workflow YAML changes were necessary; the immediate failure was Swift source compilation.
+- Build run #308 (ID 50929623751) was cancelled; run #309 failed on Swift compile. No workflow was rerun or dispatched by this repair.
+- NOT TESTED: compilation after the fix, artifact upload, backup-release workflow, install and iPhone runtime. User must run the build workflow manually.
