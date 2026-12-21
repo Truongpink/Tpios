@@ -246,3 +246,14 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Privacy: URL bỏ query/hash; redact email/số điện thoại; không đọc cookie/storage/password/form values; không dump raw HTML/body text; tối đa 40 snapshot; không gửi dữ liệu ra ngoài.
 - VERIFIED by source inspection: normal observer is not scheduled while capture mode is active; explicit button is the only entry to evaluate the DOM capture script.
 - NOT TESTED: Swift compilation, build, Actions, installation, UI layout, WebKit capture and live Lazada data on iPhone.
+
+
+## 2026-12-22 — CP-28: Chẩn đoán WebView discovery cho DOM thủ công
+
+- VERIFIED: CP-27 lọc cứng URL host chứa `lazada` sau khi chỉ chọn một app root window; điều kiện này có thể loại WebView có host khác/URL nil. Hai event CP-27 chỉ chứng minh predicate cũ không tìm được ứng viên, không chứng minh giao diện native.
+- VERIFIED: TPIOS tạo overlay window ở `.alert + 1`; DOM capture phải bỏ qua overlay và dò nội dung trong các foreground windows phía dưới.
+- IMPLEMENTED: discovery quét nhiều foreground windows, không phụ thuộc host Lazada; chỉ chọn WebView có diện tích hiển thị lớn và duy nhất/dominant; trường hợp mơ hồ ghi chẩn đoán và không evaluate JavaScript.
+- IMPLEMENTED: nếu không có WebView, snapshot lỗi kèm native view class/count summary; không thu text người dùng, nội dung trường nhập, cookie hoặc storage.
+- Source commit: 3c4e1801189ef2ba0d9534b94309c16a9024063.
+- NOT TESTED: Swift compile, build, GitHub Actions, install, WebKit capture và live search screen trên iPhone.
+- Next: người dùng tự build; tại màn hình tìm kiếm chọn “Kết quả tìm kiếm” rồi bấm “Ghi nhận DOM màn hình này”; gửi JSON để xác nhận WebView/native và tiến hành selector audit.
