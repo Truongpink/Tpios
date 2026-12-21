@@ -98,3 +98,20 @@ Video có các nhiệm vụ riêng:
 - CP-26 sửa một lỗi độc lập đã thấy trong source: native return recovery trước đây yêu cầu tổng số WKWebView đúng bằng 1. Nay ưu tiên WebView Lazada có URL trùng danh sách đã xác nhận, tiếp đến WebView Lazada duy nhất có lịch sử Back, rồi mới dùng ứng viên Lazada duy nhất. Nếu vẫn mơ hồ, bỏ qua an toàn.
 - Tài liệu kỹ thuật Apple: https://developer.apple.com/documentation/webkit/wkwebview và https://developer.apple.com/documentation/webkit/wkwebview/goback%28%29.
 - Product/Search/Store handlers chưa được triển khai trong CP-26; không tuyên bố toàn bộ nhiệm vụ đã được fix.
+
+## CP-27 — Quy trình ghi DOM thủ công trên iPhone
+
+Mục tiêu: lấy DOM thật từ đúng màn hình Lazada do người dùng tự mở, thay vì suy luận selector từ log automation.
+
+1. Mở panel Cào Xu và bấm **Ghi DOM thủ công**. Chế độ này dừng observer timer và tắt automation cho đến khi kết thúc phiên.
+2. Tự thao tác trong Lazada: mở danh sách nhiệm vụ, trang kết quả, sản phẩm hoặc gian hàng. Có thể thu gọn panel để thao tác rồi mở lại.
+3. Chọn đúng nhãn sự kiện trên thanh phân loại: Danh sách nhiệm vụ / Danh sách sản phẩm / Chi tiết sản phẩm / Kết quả tìm kiếm / Gian hàng.
+4. Bấm **Ghi nhận DOM màn hình này** sau khi trang đã hiển thị ổn định. Mỗi lần bấm tạo một event có ID, timestamp, session ID và nhãn sự kiện.
+5. Lặp lại sau từng thao tác thủ công cần ghi lại. Không có polling, không tự click, không tự cuộn, không tự điều hướng và không tự claim.
+6. Bấm **Sao chép JSON** để lấy toàn bộ dữ liệu phiên; nên sao chép trước khi kết thúc phiên. **Xóa dữ liệu** chỉ xóa snapshot DOM hiện tại.
+
+Payload có URL dạng origin + path (bỏ query/hash), page title, headings, mission cards, các link/button tương tác, product links, ảnh, các node có dấu hiệu title/price/SKU/rating/review/sold, cấu trúc ancestor/child có giới hạn và search query khi trường tìm kiếm được nhận diện rõ.
+
+Bảo vệ dữ liệu: không đọc cookie, localStorage, sessionStorage, mật khẩu hoặc giá trị form thông thường; search query bị giới hạn độ dài và loại bỏ nếu giống email/số điện thoại; text có email/số điện thoại được che; không lưu toàn bộ HTML hoặc toàn bộ body text. Snapshot giới hạn 40 event; dữ liệu chỉ nằm trong bộ nhớ phiên của app, không upload server. Nếu có nhiều WKWebView Lazada cùng phù hợp, capture ghi lỗi mơ hồ thay vì chọn ngẫu nhiên.
+
+Giới hạn: nhãn sự kiện do người dùng chọn, không phải hệ thống tự xác định page type. DOM snapshot là dữ liệu tại thời điểm bấm; thao tác thủ công giữa hai snapshot không tự được ghi lại.
