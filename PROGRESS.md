@@ -236,3 +236,13 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Commit: 71844ca830e171614e5d568bf391327a112b8ce2.
 - NOT TESTED: Swift compile, build, GitHub Actions, install, HID interaction, and live Lazada navigation.
 - Remaining: dedicated Product, Search, Store handlers and separate evidence-backed handlers for other mission types.
+
+## 2026-12-22 — CP-27: Manual DOM capture mode
+
+- Source commits: 69c6c50bcfab2c89537e53ca8293a4d9c05981f6, 27a0cfdfd07e48f0dd6cee5ec4fcff3dfa453be3, cd1c2dfb6dd89b4e75333ea0b50bc97a632b5828.
+- IMPLEMENTED: nút Ghi DOM thủ công; lựa chọn 5 loại màn hình; nút capture theo yêu cầu; JSON event ID/session/timestamp; sao chép JSON và xóa snapshot.
+- Capture mode dừng observer timer, khóa start automation và chặn appendLog thông thường; không có hành động HID/click/scroll/navigation.
+- DOM snapshot có giới hạn, cấu trúc selector/ancestor/children, mission cards, interactive elements, product links, images, content nodes và search query được lọc.
+- Privacy: URL bỏ query/hash; redact email/số điện thoại; không đọc cookie/storage/password/form values; không dump raw HTML/body text; tối đa 40 snapshot; không gửi dữ liệu ra ngoài.
+- VERIFIED by source inspection: normal observer is not scheduled while capture mode is active; explicit button is the only entry to evaluate the DOM capture script.
+- NOT TESTED: Swift compilation, build, Actions, installation, UI layout, WebKit capture and live Lazada data on iPhone.
