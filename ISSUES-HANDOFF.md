@@ -249,3 +249,15 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - CP-25 source change adds DOM diagnostic evidence for visible image links/product candidates and returns mission action metadata. It does not auto-click or alter mission state.
 - Remaining blocker: actual Lazada WebView href/class/detail/store identity from runtime is not present in the video. Collect the bounded `DOM NHIỆM VỤ` log on a device run before implementing the task-specific click loop.
 - Build / Actions / install / runtime NOT TESTED.
+
+
+## 2026-12-22 — CP-26 handoff
+
+- Starting commit: 748392ec1b188ed7bf8742e60e9fc61dbba09117.
+- Source commit: 71844ca830e171614e5d568bf391327a112b8ce2.
+- Changed source: TPIOSCaoXu.swift only. Changed documentation: CAOXU_MANUAL_WORKFLOW.md, CAOXU_PLAN.md, PROGRESS.md, TECHNICAL-DECISIONS.md, and this handoff.
+- VERIFIED: Product/Search/Store behavior remains unimplemented despite CP-25 video analysis. Product currently shares generic timed-scroll; Search/Store have no dedicated handlers.
+- IMPLEMENTED: native return WebView resolution now prefers Lazada identity and validated mission-list/back-forward state; ambiguity still stops safely.
+- Internet sources: Apple WKWebView and goBack documentation (linked in TD-026).
+- Build / Actions / install / device runtime: NOT RUN.
+- Next: continue video-first task-state-machine design. Product must open N distinct details, verify each detail page, return to the originating list, and count only confirmed distinct products. Search must first enter the prefilled result page. Store must visit three distinct store identities. Do not infer selectors or success from titles alone.
