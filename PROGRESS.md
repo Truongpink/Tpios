@@ -239,7 +239,7 @@ Never infer build success from a successful source commit. Never infer runtime s
 
 ## 2026-12-22 — CP-27: Manual DOM capture mode
 
-- Source commits: 69c6c50bcfab2c89537e53ca8293a4d9c05981f6, 27a0cfdfd07e48f0dd6cee5ec4fcff3dfa453be3, cd1c2dfb6dd89b4e75333ea0b50bc97a632b5828.
+- Source commits: 69c6c50bcfab2c89537e53ca8293a4d9c05981f6, 27a0cfdfd07e48f0dd6cee5ec4fcff3dfa453be3, cd1c2dfb6dd89b4e75333ea0b50bc97a632b5828, e6bcd6903539cd734be598844e4648f65f2d872e.
 - IMPLEMENTED: nút Ghi DOM thủ công; lựa chọn 5 loại màn hình; nút capture theo yêu cầu; JSON event ID/session/timestamp; sao chép JSON và xóa snapshot.
 - Capture mode dừng observer timer, khóa start automation và chặn appendLog thông thường; không có hành động HID/click/scroll/navigation.
 - DOM snapshot có giới hạn, cấu trúc selector/ancestor/children, mission cards, interactive elements, product links, images, content nodes và search query được lọc.
