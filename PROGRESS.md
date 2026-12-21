@@ -226,3 +226,13 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Source: bổ sung `missionActions`, `imageLinks`, `productCandidates` vào DOM payload và log có giới hạn một lần/task/page. Chỉ chẩn đoán, chưa tự click card.
 - BLOCKED: cần DOM href/class thật và dấu hiệu trang detail/store để viết auto-handler an toàn. Video không chứa dữ liệu DOM.
 - Các phần ổn định giữ nguyên. Build / Actions / install / runtime NOT TESTED.
+
+
+## 2026-12-22 — CP-26
+
+- RESEARCHED: re-read ECC Shin Universal v1.0, current TPIOSCaoXu.swift, manual video workflow, and official Apple WKWebView navigation documentation.
+- VERIFIED: Product still routes to generic timed scroll; Search and Store have no dedicated handler. Video defines the visible user journey and counts, but not DOM selectors/hrefs/accessibility identifiers.
+- IMPLEMENTED: native return recovery now identifies the relevant Lazada WKWebView by validated mission-list URL / unique Back-capable Lazada WebView instead of requiring exactly one WebView total.
+- Commit: 71844ca830e171614e5d568bf391327a112b8ce2.
+- NOT TESTED: Swift compile, build, GitHub Actions, install, HID interaction, and live Lazada navigation.
+- Remaining: dedicated Product, Search, Store handlers and separate evidence-backed handlers for other mission types.
