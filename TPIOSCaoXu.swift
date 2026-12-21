@@ -2713,7 +2713,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func copyTapped() {
-        if domCaptureModeEnabled {
+        if domCaptureModeEnabled || copyButton.title(for: .normal) == "Sao chép DOM" {
             let payload: [String: Any] = ["session_id": domCaptureSessionID, "event_count": domCaptureRecords.count, "events": domCaptureRecords]
             let data = (try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])) ?? Data()
             UIPasteboard.general.string = String(data: data, encoding: .utf8)
@@ -2724,9 +2724,14 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func clearTapped() {
-        if domCaptureModeEnabled {
+        if domCaptureModeEnabled || clearButton.title(for: .normal) == "Xóa DOM" {
             domCaptureRecords.removeAll()
             domCaptureSequence = 0
+            if !domCaptureModeEnabled {
+                copyButton.setTitle("Sao chép log", for: .normal)
+                clearButton.setTitle("Xóa log", for: .normal)
+                domCaptureSessionID = ""
+            }
             refreshLog()
             return
         }
@@ -2738,14 +2743,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     @objc private func domModeTapped() {
         if domCaptureModeEnabled {
             domCaptureModeEnabled = false
-            domCaptureRecords.removeAll()
-            domCaptureSequence = 0
-            domCaptureSessionID = ""
             titleLabel.text = "CÀO XU LAZADA"
             domModeButton.setTitle("Ghi DOM thủ công", for: .normal)
             logTitleLabel.text = "LOG CHẠM ĐIỂM DANH / NHẬN XU"
-            copyButton.setTitle("Sao chép log", for: .normal)
-            clearButton.setTitle("Xóa log", for: .normal)
+            copyButton.setTitle(domCaptureRecords.isEmpty ? "Sao chép log" : "Sao chép DOM", for: .normal)
+            clearButton.setTitle(domCaptureRecords.isEmpty ? "Xóa log" : "Xóa DOM", for: .normal)
             domTypeControl.isHidden = true
             domCaptureButton.isHidden = true
             sessionActive = true
