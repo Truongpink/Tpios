@@ -257,3 +257,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Source commit: 3c4e1801189ef2ba0d9534b94309c16a9024063.
 - NOT TESTED: Swift compile, build, GitHub Actions, install, WebKit capture và live search screen trên iPhone.
 - Next: người dùng tự build; tại màn hình tìm kiếm chọn “Kết quả tìm kiếm” rồi bấm “Ghi nhận DOM màn hình này”; gửi JSON để xác nhận WebView/native và tiến hành selector audit.
+
+
+## 2026-12-22 — CP-29 build failure diagnosis and repair
+
+- VERIFIED: GitHub Actions Build TPIOS dylib run #309 (50929863307) failed in Compile Swift sources; Objective-C compile passed. Run #308 was cancelled.
+- Exact Swift errors: type-check timeout in domCaptureRoots() at the connectedScenes/window chain; NSStringFromCGRect is unavailable in current Swift. Existing unrelated deprecation/unused-value warnings were not build blockers.
+- IMPLEMENTED: source commit 71b97a42d45ae080b4e56a72a654e919342e4b65. Scene/window enumeration is now split into typed steps; CGRect formatting uses NSCoder.string(for:); two unused counters removed.
+- Workflow audit: .github/workflows/build.yml stages are correctly gated by shell failure; package/upload were skipped because Swift compilation failed. .github/workflows/backup-release.yml correctly gates releases on a successful build and was not itself the root cause. Workflow files unchanged.
+- NOT TESTED: post-fix build, dylib artifact, backup release, install/device runtime. No Actions run was triggered by this repair.
