@@ -875,8 +875,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 if !diagnostic.isEmpty {
                     self.lastDOMDiagnosticSignature = diagnosticSignature
                     if let activeTaskName, !hasMissionsPage,
-                       !((payload["imageLinks"] as? [[String: Any]]) ?? []).isEmpty ||
-                       !((payload["productCandidates"] as? [[String: Any]]) ?? []).isEmpty {
+                       (!((payload["imageLinks"] as? [[String: Any]]) ?? []).isEmpty ||
+                        !((payload["productCandidates"] as? [[String: Any]]) ?? []).isEmpty) {
                         let diagnosticKey = activeTaskName + "|" + (pageURL ?? "")
                         if self.loggedTaskPageDiagnosticKeys.insert(diagnosticKey).inserted {
                             self.appendLog("DOM NHIỆM VỤ · " + String(diagnostic.prefix(1300)))
