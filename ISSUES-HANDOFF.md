@@ -269,7 +269,7 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Implemented a manual-only DOM capture mode in TPIOSCaoXu.swift; no automation action is invoked by the capture button.
 - Capture types: mission list, product list, product detail, search results, store.
 - Capture mode stops the two-second observer timer and suppresses normal operational logs. It records only explicit snapshots requested by the user.
-- JSON is copied through the iOS pasteboard. Session records are volatile; copy before ending the session. Maximum 40 snapshots.
+- JSON is copied through the iOS pasteboard. Session records remain in app memory after capture mode ends and can still be copied; they are cleared when manually deleted, a new session starts, or the app process ends. Maximum 40 snapshots.
 - Privacy limits: no cookies/storage/passwords/general form values; email/phone redaction; URL query/hash removed; no full HTML/body dump; no server upload.
 - NOT TESTED: compile/build/Actions/install/device runtime. No claim that the capture UI or DOM payload has been verified on the iPhone.
 - Next: user runs the build workflow manually, opens Lazada, records each screen type and copies the JSON output. Use that evidence to implement only confirmed selectors and navigation.
