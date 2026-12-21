@@ -289,3 +289,12 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Privacy: no cookies, web storage, passwords, general form values, raw HTML, or network upload. URL query/hash remain excluded.
 - NOT TESTED: Swift compile, build, Actions, install, and live iPhone capture. Actual search screen rendering type remains unverified until the user supplies a CP-28 snapshot.
 - Source commit: 3c4e1801189ef2ba0d9534b94309c16a9024063.
+
+
+### TD-CP29 — Keep workflow gates; fix the failing source compilation
+
+- Status: IMPLEMENTED / BUILD NOT YET VERIFIED
+- Evidence: Build run #309 showed successful Objective-C compilation and two Swift errors in TPIOSCaoXu.swift: expression type-check timeout in domCaptureRoots() and obsolete NSStringFromCGRect call.
+- Decision: keep the build and backup workflow structure unchanged. The build workflow correctly stops packaging when compilation fails; the backup workflow correctly requires a successful build. Fix the Swift source rather than weakening CI gates.
+- Implementation: commit 71b97a42d45ae080b4e56a72a654e919342e4b65 uses typed scene/window intermediates and NSCoder.string(for:).
+- Consequence: source fix is committed, but build success remains unverified until the user runs the workflow.
