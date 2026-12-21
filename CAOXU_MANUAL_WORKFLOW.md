@@ -88,3 +88,13 @@ Video có các nhiệm vụ riêng:
 - 02:50–03:05: Merge Boss và Thử Thách Check-in.
 - 03:10–03:35: LazAffiliates, trang New Assortment và nhiệm vụ ghé thăm theo thời lượng.
 - 06:00: hai nhiệm vụ sản phẩm hiển thị hoàn thành 2/2 và 3/3.
+
+
+## Rà soát triển khai CP-26 — 2026-12-22
+
+- Video tiếp tục là đặc tả hành vi: Product = mở hai sản phẩm khác nhau; Search = mở kết quả từ khóa rồi xem N sản phẩm; Store = mở ba gian hàng khác nhau. Các bước này không được thay bằng generic scroll.
+- Đối chiếu source TPIOSCaoXu.swift: .waitingForPage hiện chuyển mọi Product/Video/Scroll sang .scrolling; .scrolling chỉ thay đổi scrollTop. Vì vậy Product chưa thực hiện đúng video. Search và Store vẫn không có handler. Đây là lỗi logic source đã xác nhận, không phải giả thuyết từ log.
+- Tài liệu video không cung cấp DOM/href hoặc cấu trúc accessibility của từng thẻ sản phẩm/gian hàng. Không thêm selector cụ thể hay thao tác tự động dựa trên suy đoán.
+- CP-26 sửa một lỗi độc lập đã thấy trong source: native return recovery trước đây yêu cầu tổng số WKWebView đúng bằng 1. Nay ưu tiên WebView Lazada có URL trùng danh sách đã xác nhận, tiếp đến WebView Lazada duy nhất có lịch sử Back, rồi mới dùng ứng viên Lazada duy nhất. Nếu vẫn mơ hồ, bỏ qua an toàn.
+- Tài liệu kỹ thuật Apple: https://developer.apple.com/documentation/webkit/wkwebview và https://developer.apple.com/documentation/webkit/wkwebview/goback%28%29.
+- Product/Search/Store handlers chưa được triển khai trong CP-26; không tuyên bố toàn bộ nhiệm vụ đã được fix.
