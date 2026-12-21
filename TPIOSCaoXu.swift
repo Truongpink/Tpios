@@ -2838,12 +2838,13 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           const productLinks=visibleNodes('a').filter(a=>a.querySelector('img')||/product|item|sku/i.test(a.href||'')||/₫|đ|đánh giá|sold|đã bán/i.test(a.innerText||'')).slice(0,30).map(describe);
           const images=visibleNodes('img').slice(0,30).map(describe);
           const headings=visibleNodes('h1,h2,h3,[role="heading"]').slice(0,20).map(e=>({tag:e.tagName.toLowerCase(),text:cleanText(e.innerText||e.textContent),path:selectorPath(e)}));
+          const contentNodes=visibleNodes('h1,h2,h3,[class*="price"],[class*="Price"],[class*="title"],[class*="Title"],[class*="sku"],[class*="rating"],[class*="review"],[class*="sold"],[data-price]').slice(0,40).map(describe);
           const searchInput=Array.from(document.querySelectorAll('input')).find(e=>visible(e)&&((e.type||'').toLowerCase()==='search'||/search|tìm kiếm|keyword|query/i.test([e.placeholder,e.getAttribute('aria-label'),e.name].join(' '))));
           let searchQuery='';
           if(searchInput){const q=(searchInput.value||'').trim();if(q.length<=120&&!/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/.test(q)&&!/(?:\\+?\\d[\\d .()-]{7,}\\d)/.test(q))searchQuery=cleanText(q);}
           return {
             pageTitle:cleanText(document.title),currentURL:safeURL(location.href),host:location.host,path:location.pathname,
-            headings,searchQuery,missionCards,interactive,productLinks,images,
+            headings,contentNodes,searchQuery,missionCards,interactive,productLinks,images,
             counts:{missionCards:document.querySelectorAll('.mission-item-center').length,interactive:document.querySelectorAll('a,button,[role="button"],[onclick]').length,images:document.images.length}
           };
         })();
