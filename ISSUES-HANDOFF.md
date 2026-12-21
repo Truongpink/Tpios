@@ -261,3 +261,15 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Internet sources: Apple WKWebView and goBack documentation (linked in TD-026).
 - Build / Actions / install / device runtime: NOT RUN.
 - Next: continue video-first task-state-machine design. Product must open N distinct details, verify each detail page, return to the originating list, and count only confirmed distinct products. Search must first enter the prefilled result page. Store must visit three distinct store identities. Do not infer selectors or success from titles alone.
+
+## 2026-12-22 — CP-27 handoff: manual DOM capture
+
+- Starting source: CP-26 main HEAD 87c23a6c5a1424241f48e06809fada15370731a1.
+- Source commits: 69c6c50bcfab2c89537e53ca8293a4d9c05981f6, 27a0cfdfd07e48f0dd6cee5ec4fcff3dfa453be3, cd1c2dfb6dd89b4e75333ea0b50bc97a632b5828.
+- Implemented a manual-only DOM capture mode in TPIOSCaoXu.swift; no automation action is invoked by the capture button.
+- Capture types: mission list, product list, product detail, search results, store.
+- Capture mode stops the two-second observer timer and suppresses normal operational logs. It records only explicit snapshots requested by the user.
+- JSON is copied through the iOS pasteboard. Session records are volatile; copy before ending the session. Maximum 40 snapshots.
+- Privacy limits: no cookies/storage/passwords/general form values; email/phone redaction; URL query/hash removed; no full HTML/body dump; no server upload.
+- NOT TESTED: compile/build/Actions/install/device runtime. No claim that the capture UI or DOM payload has been verified on the iPhone.
+- Next: user runs the build workflow manually, opens Lazada, records each screen type and copies the JSON output. Use that evidence to implement only confirmed selectors and navigation.
