@@ -67,7 +67,7 @@ Video có các nhiệm vụ riêng:
 - Search hiện bị từ chối do chưa có handler; không có giai đoạn search → results → product detail visits.
 - Store task “Xem 3 gian hàng giảm Xu xịn” không có handler riêng.
 - Game/notification/widget/DailyRewards và một số nhiệm vụ khác chưa có handler riêng.
-- Script observer tạo `missionActions` và `productCards`, nhưng `missionActions` không được trả về payload và `productCards` chỉ là text snippets; cả hai hiện không được dùng để chọn sản phẩm an toàn.
+- Trước CP-25 observer tạo `missionActions` và `productCards` nhưng không trả `missionActions` ra payload; `productCards` chỉ là text snippets. CP-25 đã trả `missionActions` và bổ sung `imageLinks`/`productCandidates` (href, text, class, số ảnh, kích thước) để chẩn đoán. Dữ liệu này hiện chỉ ghi log chẩn đoán, chưa được dùng để tự chạm.
 
 ### VERIFIED — phần đã có và cần bảo vệ
 - Mission card selector `.mission-item-center`, các action `.mission-item-btn-go` / `.mission-item-btn-claim`.
