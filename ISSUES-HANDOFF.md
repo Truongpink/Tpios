@@ -294,3 +294,5 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Fixed in source commit 71b97a42d45ae080b4e56a72a654e919342e4b65: explicit typed scene/window enumeration; NSCoder.string(for:) for frame metadata; removed unused native summary counters.
 - Audited .github/workflows/build.yml and .github/workflows/backup-release.yml: no YAML defect identified. Build package/upload steps were skipped because compilation failed; backup workflow intentionally blocks release without a successful build. No workflow edits needed.
 - No Actions dispatch/rerun, release, install or runtime test was performed. Next: user manually runs Build TPIOS dylib and shares result if it still fails.
+
+- Follow-up source commit 82ba542ba6c0fc7446ff94cdcd2338b353c479f7 removes two unused local counters reported by the same build log. No automation behavior change; build remains NOT TESTED after both commits.
