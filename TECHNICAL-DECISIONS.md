@@ -272,6 +272,6 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Payload: event/session IDs, timestamp, user event label, page title and path, headings, mission cards, visible interactive controls, product links, images, content nodes and bounded DOM paths/children. Search query is read only from an identified search input.
 - Privacy: strip URL query/hash, redact email/phone, omit raw page body text and full HTML, never inspect cookies/web storage/passwords or general form values, cap records at 40, keep data in memory and provide JSON copy. No network upload.
 - Safety: no timer polling or synthetic HID; no DOM click, scroll, navigation, claim, or automatic page-type classification. Multiple matching Lazada WebViews produce an error record.
-- Consequence: user must tap capture after each manual page transition; event label is selected manually. Snapshot records are volatile and should be copied before ending the session.
+- Consequence: user must tap capture after each manual page transition; event label is selected manually. Snapshot records remain in app memory after ending capture mode and can still be copied; they are cleared when manually deleted, a new capture session starts, or the app process ends.
 - Source commits: 69c6c50bcfab2c89537e53ca8293a4d9c05981f6, 27a0cfdfd07e48f0dd6cee5ec4fcff3dfa453be3, cd1c2dfb6dd89b4e75333ea0b50bc97a632b5828.
 - Build/runtime: NOT TESTED.
