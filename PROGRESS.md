@@ -217,3 +217,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Check-in unique-visible gate, mission action matching, claim selector/OK flow, progress/log, persistence and recovery exist in source but remain NOT DEVICE-VERIFIED.
 - Source changes NONE. Next: user uploads MP4 directly into chat; inspect entire recording, write a step-by-step reference, then implement evidence-backed handlers.
 - Build / Actions / install / runtime NOT TESTED.
+
+
+## 2026-12-21 — CP-25: Video thủ công đã xem; chẩn đoán DOM nhiệm vụ được bổ sung
+
+- Đã tải và xem video MP4 từ GitHub issue comment 7909242818 (6:02 phút). Quy trình chi tiết lưu tại `CAOXU_MANUAL_WORKFLOW.md`.
+- Video xác nhận Product “View any two deals” = mở hai trang chi tiết sản phẩm khác nhau; Search = mở kết quả tìm kiếm theo từ khóa rồi xem N sản phẩm; Store = vào ba gian hàng khác nhau. Timed visit, game, Check-in, notification và claim được ghi riêng.
+- Source: bổ sung `missionActions`, `imageLinks`, `productCandidates` vào DOM payload và log có giới hạn một lần/task/page. Chỉ chẩn đoán, chưa tự click card.
+- BLOCKED: cần DOM href/class thật và dấu hiệu trang detail/store để viết auto-handler an toàn. Video không chứa dữ liệu DOM.
+- Các phần ổn định giữ nguyên. Build / Actions / install / runtime NOT TESTED.
