@@ -275,3 +275,17 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Consequence: user must tap capture after each manual page transition; event label is selected manually. Snapshot records remain in app memory after ending capture mode and can still be copied; they are cleared when manually deleted, a new capture session starts, or the app process ends.
 - Source commits: 69c6c50bcfab2c89537e53ca8293a4d9c05981f6, 27a0cfdfd07e48f0dd6cee5ec4fcff3dfa453be3, cd1c2dfb6dd89b4e75333ea0b50bc97a632b5828, e6bcd6903539cd734be598844e4648f65f2d872e.
 - Build/runtime: NOT TESTED.
+
+
+## CP-28 — DOM capture view discovery across foreground windows
+
+- Date: 2026-12-22.
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED.
+- Source review found CP-27 discovery required a selected normal-level root and `webView.url.host.contains("lazada")`. This was an overly narrow assumption: a visible WebView may have another host or a nil URL during navigation. The user's two CP-27 error records do not establish that the search screen is native.
+- TPIOS creates its own pass-through overlay window at `.alert + 1`; the capture scan explicitly excludes that overlay and inspects eligible foreground content windows below it.
+- Discovery now inventories visible WKWebViews regardless of host, checks ancestor visibility and visible frame area, and selects only one sufficiently large candidate or one clearly dominant candidate (at least 1.5x the next candidate and at least 25% of window area).
+- Ambiguous candidates are not evaluated. The error record includes sanitized candidate metadata and foreground-window summaries.
+- If no visible WKWebView exists, the JSON includes native hierarchy class/count metadata (view/button/label/text-field/search-bar/scroll-view counts and top class names), without reading displayed text or entered values.
+- Privacy: no cookies, web storage, passwords, general form values, raw HTML, or network upload. URL query/hash remain excluded.
+- NOT TESTED: Swift compile, build, Actions, install, and live iPhone capture. Actual search screen rendering type remains unverified until the user supplies a CP-28 snapshot.
+- Source commit: 3c4e1801189ef2ba0d9534b94309c16a9024063.
