@@ -206,3 +206,14 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Search + Product phải tách thành hai giai đoạn; Search hiện vẫn chưa có handler.
 - Không thay đổi source trong checkpoint này; giữ nguyên claim, check-in, recovery, scroll và UI.
 - Build/runtime NOT TESTED.
+
+
+## 2026-12-21 — CP-24: Tiếp nhận video cào xu thủ công; audit handler toàn bộ
+
+- GitHub issue comment `7909242818` contains a user-attachment URL for the manual Lazada coin workflow video. Link retained: https://github.com/Truongpink/Tpios/issues/1#issuecomment-7909242818.
+- BLOCKED: attachment binary could not be retrieved by GitHub connector or web access. Video content has not been watched; do not describe its steps as verified.
+- ECC Shin v1.0 re-read. Current source audit confirms Product/Video/Scroll share generic timed scrolling; no product selection/detail visit loop. Search/Game/Notification/Other lack dedicated handlers.
+- Observer captures product card text only, not verified clickable links/product identity/detail state.
+- Check-in unique-visible gate, mission action matching, claim selector/OK flow, progress/log, persistence and recovery exist in source but remain NOT DEVICE-VERIFIED.
+- Source changes NONE. Next: user uploads MP4 directly into chat; inspect entire recording, write a step-by-step reference, then implement evidence-backed handlers.
+- Build / Actions / install / runtime NOT TESTED.
