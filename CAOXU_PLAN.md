@@ -329,3 +329,15 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Required next evidence: upload the MP4 directly into this ChatGPT conversation as a video/file attachment so its frames can be inspected. Once available, transcribe the full manual sequence and compare every step against the current source before modifying handlers.
 - Protected: check-in, mission claim selector and OK confirmation, current progress/log UI, state persistence, timeout/recovery and generic scroll behavior. No refactor or workflow changes.
 - Build / GitHub Actions / install / runtime: NOT RUN.
+
+
+## 2026-12-21 — CP-25: Đã trích xuất và xem video thủ công; thêm DOM evidence cho Product/Search/Store
+
+- GitHub attachment đã tải thành công bằng công cụ tải user-content chuyên dụng: `5ebdcc68-3ad2-4bd2-a3e0-4b75c4159dc4.mp4`; 362.1 giây, 10 fps, 464×848. Không cần người dùng upload lại.
+- Đã xem toàn bộ video theo các khung hình xuyên suốt và lưu quy trình quan sát vào `CAOXU_MANUAL_WORKFLOW.md`.
+- VERIFIED từ video: “View any two deals” yêu cầu vào danh sách Coins Mission JFY, mở hai trang chi tiết sản phẩm khác nhau, quay lại giữa các lượt; tiến độ thể hiện 1/2 rồi 2/2. Search task mở kết quả với từ khóa đã điền và yêu cầu xem N trang chi tiết; video thể hiện 3/3. Store task mở LazCoins x Brands, vào ba gian hàng khác nhau và đạt 3/3. Các nhiệm vụ timed visit, LazMall, game, Check-in và notification cũng được ghi lại với mức độ xác minh riêng trong tài liệu.
+- VERIFIED source root cause: Product đang generic timed-scroll; Search/Store không có handler riêng. Video xác nhận chuỗi thao tác và số lượt, nhưng không cung cấp DOM selectors/href/accessibility identifiers.
+- Source CP-25: trả `missionActions` ra payload; thêm chẩn đoán `imageLinks` và `productCandidates` (text/href/class/image count/size); log một lần cho mỗi task/page có link ảnh. Đây chỉ là quan sát, KHÔNG tự chạm sản phẩm/gian hàng và không thay đổi state machine.
+- Lý do chưa bật auto-click Product/Search/Store: chưa có bằng chứng DOM runtime về card link thật, detail-page marker và store identity. Không đoán selector/URL/tọa độ; bước tiếp theo dùng diagnostic log từ lần chạy thiết bị để triển khai handler có xác minh.
+- Bảo vệ: check-in, claim `.mission-item-btn-claim`, OK confirmation, recovery, state persistence, progress/log, generic timed-scroll không bị thay đổi.
+- Build / Actions / install / runtime: NOT RUN.
