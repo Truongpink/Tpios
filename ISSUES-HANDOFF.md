@@ -285,3 +285,12 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Successful WebView capture includes discovery metadata; URL query/hash stripping and existing DOM payload privacy bounds remain.
 - NOT TESTED: Swift compile/build/Actions/install/device runtime. Do not report the actual search screen as native or WebView until CP-28 JSON is returned from the iPhone.
 - User verification: manually open the search screen, choose “Kết quả tìm kiếm”, tap “Ghi nhận DOM màn hình này”, then copy JSON. No automation start/tap/scroll/claim is involved.
+
+
+## 2026-12-22 — CP-29 handoff: Swift compile repair / workflow audit
+
+- Verified failing run: Build TPIOS dylib #309, run ID 50929863307, commit 13584b9222be20383d5a6ee23771018492cfac22. Objective-C compile passed; Swift compile failed.
+- Exact blockers: type-check timeout in domCaptureRoots() connected-scene/window expression; NSStringFromCGRect unavailable in current Swift. Warnings elsewhere were not fatal.
+- Fixed in source commit 71b97a42d45ae080b4e56a72a654e919342e4b65: explicit typed scene/window enumeration; NSCoder.string(for:) for frame metadata; removed unused native summary counters.
+- Audited .github/workflows/build.yml and .github/workflows/backup-release.yml: no YAML defect identified. Build package/upload steps were skipped because compilation failed; backup workflow intentionally blocks release without a successful build. No workflow edits needed.
+- No Actions dispatch/rerun, release, install or runtime test was performed. Next: user manually runs Build TPIOS dylib and shares result if it still fails.
