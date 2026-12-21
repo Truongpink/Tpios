@@ -1611,9 +1611,31 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             }
 
             guard lastAutomationLogIndex != -5 else { return }
-            let candidates = findWebViews(in: root).filter { $0.window === window }
-            guard candidates.count == 1, let missionWebView = candidates.first else {
-                abandonCurrentTaskAndContinue("Native: không xác định được WebView để quay lại danh sách")
+            let candidates = findWebViews(in: root).filter {
+                $0.window === window && !$0.isHidden && $0.alpha > 0.01 &&
+                $0.bounds.width > 0 && $0.bounds.height > 0
+            }
+            let lazadaCandidates = candidates.filter {
+                $0.url?.host?.lowercased().contains("lazada") == true
+            }
+            let listMatches = lazadaCandidates.filter {
+                sanitizedPageURL($0.url) == missionsPageURL
+            }
+            let backCandidates = lazadaCandidates.filter { $0.canGoBack }
+            let missionWebView: WKWebView?
+            if listMatches.count == 1 {
+                missionWebView = listMatches[0]
+            } else if backCandidates.count == 1 {
+                missionWebView = backCandidates[0]
+            } else if lazadaCandidates.count == 1 {
+                missionWebView = lazadaCandidates[0]
+            } else {
+                missionWebView = nil
+            }
+            guard let missionWebView else {
+                abandonCurrentTaskAndContinue(
+                    "Native: không xác định duy nhất WebView Lazada để quay lại danh sách"
+                )
                 return
             }
             if missionWebView.canGoBack {
