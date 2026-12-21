@@ -29,6 +29,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private let copyButton = UIButton(type: .system)
     private let clearButton = UIButton(type: .system)
     private let resizeHandle = UILabel()
+    private let domModeButton = UIButton(type: .system)
+    private let domTypeControl = UISegmentedControl(items: ["Nhiệm vụ", "DS sản phẩm", "Chi tiết SP", "Tìm kiếm", "Gian hàng"])
+    private let domCaptureButton = UIButton(type: .system)
 
     private var taskNames: [String] = []
     private var completedTasks: [Bool] = []
@@ -54,6 +57,10 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private var lastNativeDiagnosticSignature: String?
 
     private var logs: [String] = []
+    private var domCaptureModeEnabled = false
+    private var domCaptureRecords: [[String: Any]] = []
+    private var domCaptureSequence = 0
+    private var domCaptureSessionID = ""
     private var resizeStartFrame = CGRect.zero
     private var resizeStartPoint = CGPoint.zero
     private var moveStartFrame = CGRect.zero
@@ -124,12 +131,15 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         stopObserver()
         resetAutomationPosition()
         refresh()
-        appendLog("Ứng dụng TPIOS rời trạng thái active; đã tạm dừng và giữ tiến độ")
+        if !domCaptureModeEnabled {
+            appendLog("Ứng dụng TPIOS rời trạng thái active; đã tạm dừng và giữ tiến độ")
+        }
     }
 
     @objc private func appDidBecomeActive() {
         guard observerTimer == nil else { return }
         sessionActive = true
+        if domCaptureModeEnabled { return }
         appendLog("Ứng dụng hoạt động trở lại; tiếp tục quan sát. Automation vẫn tạm dừng để tránh lặp nhiệm vụ đang dở.")
         startObserver()
         refresh()
@@ -224,6 +234,18 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         addSubview(copyButton)
         addSubview(clearButton)
 
+        configureSmallButton(domModeButton, title: "Ghi DOM thủ công", action: #selector(domModeTapped))
+        addSubview(domModeButton)
+        domTypeControl.selectedSegmentIndex = 0
+        domTypeControl.selectedSegmentTintColor = UIColor(red: 0.20, green: 0.66, blue: 0.48, alpha: 1)
+        domTypeControl.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .normal)
+        domTypeControl.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .selected)
+        addSubview(domTypeControl)
+        configureSmallButton(domCaptureButton, title: "Ghi nhận DOM màn hình này", action: #selector(captureDOMTapped))
+        addSubview(domCaptureButton)
+        domTypeControl.isHidden = true
+        domCaptureButton.isHidden = true
+
         resizeHandle.text = "↘"
         resizeHandle.textColor = UIColor.white.withAlphaComponent(0.58)
         resizeHandle.font = .systemFont(ofSize: 18, weight: .medium)
@@ -310,13 +332,23 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         startCaption.frame = CGRect(x: leftX - 5, y: buttonY + buttonSize + 2 * scale, width: buttonSize + 10, height: 14 * scale)
         stopCaption.frame = CGRect(x: rightX - 5, y: buttonY + buttonSize + 2 * scale, width: buttonSize + 10, height: 14 * scale)
 
-        let logY = buttonY + buttonSize + 22 * scale
-        logTitleLabel.frame = CGRect(x: inset, y: logY, width: width, height: 16 * scale)
         let footerY = bounds.height - 40 * scale
         copyButton.frame = CGRect(x: inset, y: footerY, width: (width - 6 * scale) / 2, height: 30 * scale)
         clearButton.frame = CGRect(x: inset + (width + 6 * scale) / 2, y: footerY, width: (width - 6 * scale) / 2, height: 30 * scale)
-        logView.frame = CGRect(x: inset, y: logY + 18 * scale, width: width,
-                               height: max(20, footerY - logY - 22 * scale))
+        if domCaptureModeEnabled {
+            domModeButton.frame = CGRect(x: inset, y: header + 6 * scale, width: width, height: 28 * scale)
+            domTypeControl.frame = CGRect(x: inset, y: header + 40 * scale, width: width, height: 30 * scale)
+            domCaptureButton.frame = CGRect(x: inset, y: header + 76 * scale, width: width, height: 36 * scale)
+            logTitleLabel.frame = CGRect(x: inset, y: header + 116 * scale, width: width, height: 16 * scale)
+            logView.frame = CGRect(x: inset, y: header + 134 * scale, width: width,
+                                   height: max(20, footerY - header - 140 * scale))
+        } else {
+            domModeButton.frame = CGRect(x: inset, y: buttonY + buttonSize + 18 * scale, width: width, height: 26 * scale)
+            let logY = buttonY + buttonSize + 48 * scale
+            logTitleLabel.frame = CGRect(x: inset, y: logY, width: width, height: 16 * scale)
+            logView.frame = CGRect(x: inset, y: logY + 18 * scale, width: width,
+                                   height: max(20, footerY - logY - 22 * scale))
+        }
         resizeHandle.frame = CGRect(x: bounds.width - 36 * scale, y: bounds.height - 36 * scale,
                                     width: 34 * scale, height: 34 * scale)
         resizeHandle.font = .systemFont(ofSize: 18 * scale, weight: .medium)
@@ -411,6 +443,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     private func appendLog(_ message: String) {
+        guard !domCaptureModeEnabled else { return }
         let formatter = DateFormatter()
         formatter.dateFormat = "HH:mm:ss"
         let timestamp = formatter.string(from: Date())
@@ -461,8 +494,15 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     private func refreshLog() {
-        logView.text = logs.joined(separator: "\n")
-        if !logs.isEmpty {
+        if domCaptureModeEnabled {
+            logView.text = domCaptureRecords.map { record in
+                let data = (try? JSONSerialization.data(withJSONObject: record, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+                return String(data: data, encoding: .utf8) ?? "{\"event\":\"serialization_error\"}"
+            }.joined(separator: "\n\n")
+        } else {
+            logView.text = logs.joined(separator: "\n")
+        }
+        if !logView.text.isEmpty {
             logView.scrollRangeToVisible(NSRange(location: max(0, logView.text.count - 1), length: 1))
         }
     }
@@ -473,7 +513,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func startTapped() {
-        guard !automationEnabled else { return }
+        guard !domCaptureModeEnabled, !automationEnabled else { return }
         sessionActive = true
         automationEnabled = true
         attemptedTaskIndices.removeAll()
@@ -513,6 +553,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
     private func startObserver() {
         stopObserver()
+        guard !domCaptureModeEnabled else { return }
         let timer = DispatchSource.makeTimerSource(queue: .main)
         timer.schedule(deadline: .now(), repeating: 2.0, leeway: .milliseconds(250))
         timer.setEventHandler { [weak self] in self?.observeVisibleTasks() }
@@ -527,7 +568,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     private func observeVisibleTasks() {
-        guard sessionActive else { return }
+        guard sessionActive, !domCaptureModeEnabled else { return }
         guard let root = visibleAppRoot() else {
             if !didLogObserverDiagnostics {
                 didLogObserverDiagnostics = true
@@ -2672,13 +2713,164 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     @objc private func copyTapped() {
+        if domCaptureModeEnabled {
+            let payload: [String: Any] = ["session_id": domCaptureSessionID, "event_count": domCaptureRecords.count, "events": domCaptureRecords]
+            let data = (try? JSONSerialization.data(withJSONObject: payload, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+            UIPasteboard.general.string = String(data: data, encoding: .utf8)
+            return
+        }
         UIPasteboard.general.string = logs.joined(separator: "\n")
         appendLog("Đã sao chép log")
     }
 
     @objc private func clearTapped() {
+        if domCaptureModeEnabled {
+            domCaptureRecords.removeAll()
+            domCaptureSequence = 0
+            refreshLog()
+            return
+        }
         logs.removeAll()
         saveState()
+        refreshLog()
+    }
+
+    @objc private func domModeTapped() {
+        if domCaptureModeEnabled {
+            domCaptureModeEnabled = false
+            domCaptureRecords.removeAll()
+            domCaptureSequence = 0
+            domCaptureSessionID = ""
+            domModeButton.setTitle("Ghi DOM thủ công", for: .normal)
+            logTitleLabel.text = "LOG CHẠM ĐIỂM DANH / NHẬN XU"
+            copyButton.setTitle("Sao chép log", for: .normal)
+            clearButton.setTitle("Xóa log", for: .normal)
+            domTypeControl.isHidden = true
+            domCaptureButton.isHidden = true
+            sessionActive = true
+            startObserver()
+            refresh()
+        } else {
+            automationEnabled = false
+            resetAutomationPosition()
+            stopObserver()
+            sessionActive = true
+            domCaptureModeEnabled = true
+            domCaptureRecords.removeAll()
+            domCaptureSequence = 0
+            domCaptureSessionID = UUID().uuidString
+            domModeButton.setTitle("Kết thúc phiên ghi DOM", for: .normal)
+            logTitleLabel.text = "DỮ LIỆU DOM ĐÃ GHI · KHÔNG TỰ ĐỘNG THAO TÁC"
+            copyButton.setTitle("Sao chép JSON", for: .normal)
+            clearButton.setTitle("Xóa dữ liệu", for: .normal)
+            domTypeControl.isHidden = false
+            domCaptureButton.isHidden = false
+            refresh()
+        }
+        setNeedsLayout()
+        layoutIfNeeded()
+    }
+
+    @objc private func captureDOMTapped() {
+        guard domCaptureModeEnabled else { return }
+        guard let root = visibleAppRoot() else {
+            appendDOMCaptureError("Không tìm thấy cửa sổ ứng dụng đang hiển thị")
+            return
+        }
+        let candidates = findWebViews(in: root).filter { webView in
+            guard webView.window != nil, !webView.isHidden, webView.alpha > 0.01,
+                  webView.bounds.width > 1, webView.bounds.height > 1,
+                  let host = webView.url?.host?.lowercased() else { return false }
+            return host.contains("lazada")
+        }
+        guard candidates.count == 1, let webView = candidates.first else {
+            appendDOMCaptureError(candidates.isEmpty
+                ? "Không tìm thấy WKWebView Lazada đang hiển thị"
+                : "Có nhiều WKWebView Lazada phù hợp; không tự chọn để tránh lấy nhầm trang")
+            return
+        }
+        let labels = ["Danh sách nhiệm vụ", "Danh sách sản phẩm", "Chi tiết sản phẩm", "Kết quả tìm kiếm", "Gian hàng"]
+        let eventLabel = labels[max(0, min(labels.count - 1, domTypeControl.selectedSegmentIndex))]
+        let script = """
+        (function() {
+          const visible = e => {
+            if (!(e instanceof Element)) return false;
+            const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+            return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';
+          };
+          const cleanText = value => (value||'').replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,'[email]').replace(/(?:\+?\d[\d .()-]{7,}\d)/g,'[phone]').replace(/\s+/g,' ').trim().slice(0,240);
+          const safeURL = value => {
+            try { const u=new URL(value,location.href); if(u.protocol!=='http:'&&u.protocol!=='https:')return ''; return u.origin+u.pathname; }
+            catch(_) { return ''; }
+          };
+          const selectorPath = element => {
+            const parts=[]; let node=element;
+            for(let depth=0;node&&node instanceof Element&&depth<5;depth++,node=node.parentElement){
+              let part=node.tagName.toLowerCase();
+              if(node.id)part+='#'+node.id.slice(0,60);
+              const classes=typeof node.className==='string'?node.className.trim().split(/\s+/).filter(Boolean).slice(0,3):[];
+              if(classes.length)part+='.'+classes.join('.');
+              parts.unshift(part); if(node.id)break;
+            }
+            return parts.join(' > ');
+          };
+          const describe = (element, depth=0) => {
+            const tag=element.tagName.toLowerCase(),attrs={};
+            ['id','class','role','aria-label','title','name','type','data-testid','data-spm'].forEach(key=>{
+              const value=element.getAttribute(key); if(value)attrs[key]=cleanText(value).slice(0,120);
+            });
+            const item={tag,attrs,path:selectorPath(element),text:cleanText(element.innerText||element.textContent)};
+            if(tag==='a')item.href=safeURL(element.href);
+            if(tag==='img')item.image=safeURL(element.currentSrc||element.src);
+            if(depth<2){const children=Array.from(element.children).filter(visible).slice(0,8);if(children.length)item.children=children.map(child=>describe(child,depth+1));}
+            return item;
+          };
+          const visibleNodes=selector=>Array.from(document.querySelectorAll(selector)).filter(visible);
+          const missionCards=visibleNodes('.mission-item-center').slice(0,30).map(describe);
+          const interactive=visibleNodes('a,button,[role="button"],[onclick]').slice(0,45).map(describe);
+          const productLinks=visibleNodes('a').filter(a=>a.querySelector('img')||/product|item|sku/i.test(a.href||'')||/₫|đ|đánh giá|sold|đã bán/i.test(a.innerText||'')).slice(0,30).map(describe);
+          const images=visibleNodes('img').slice(0,30).map(describe);
+          const headings=visibleNodes('h1,h2,h3,[role="heading"]').slice(0,20).map(e=>({tag:e.tagName.toLowerCase(),text:cleanText(e.innerText||e.textContent),path:selectorPath(e)}));
+          const searchInput=Array.from(document.querySelectorAll('input')).find(e=>visible(e)&&((e.type||'').toLowerCase()==='search'||/search|tìm kiếm|keyword|query/i.test([e.placeholder,e.getAttribute('aria-label'),e.name].join(' '))));
+          let searchQuery='';
+          if(searchInput){const q=(searchInput.value||'').trim();if(q.length<=120&&!/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(q)&&!/(?:\+?\d[\d .()-]{7,}\d)/.test(q))searchQuery=cleanText(q);}
+          return {
+            pageTitle:cleanText(document.title),currentURL:safeURL(location.href),host:location.host,path:location.pathname,
+            headings,searchQuery,missionCards,interactive,productLinks,images,
+            pageText:cleanText(document.body?document.body.innerText:'').slice(0,5000),
+            counts:{missionCards:document.querySelectorAll('.mission-item-center').length,interactive:document.querySelectorAll('a,button,[role="button"],[onclick]').length,images:document.images.length}
+          };
+        })();
+        """
+        webView.evaluateJavaScript(script) { [weak self] result, error in
+            guard let self, self.domCaptureModeEnabled else { return }
+            if let error { self.appendDOMCaptureError("WebKit không trả DOM: " + error.localizedDescription); return }
+            guard let payload = result as? [String: Any] else { self.appendDOMCaptureError("Kết quả DOM không đúng định dạng JSON"); return }
+            self.domCaptureSequence += 1
+            var record: [String: Any] = [
+                "event_id": String(format: "DOM-%03d", self.domCaptureSequence),
+                "session_id": self.domCaptureSessionID,
+                "captured_at": ISO8601DateFormatter().string(from: Date()),
+                "user_event": eventLabel,
+                "page": payload
+            ]
+            if let url = webView.url { record["webview_url"] = self.sanitizedPageURL(url) ?? "" }
+            self.domCaptureRecords.append(record)
+            if self.domCaptureRecords.count > 40 { self.domCaptureRecords.removeFirst(self.domCaptureRecords.count - 40) }
+            self.refreshLog()
+        }
+    }
+
+    private func appendDOMCaptureError(_ message: String) {
+        guard domCaptureModeEnabled else { return }
+        domCaptureSequence += 1
+        domCaptureRecords.append([
+            "event_id": String(format: "DOM-%03d", domCaptureSequence),
+            "session_id": domCaptureSessionID,
+            "captured_at": ISO8601DateFormatter().string(from: Date()),
+            "capture_error": message
+        ])
+        if domCaptureRecords.count > 40 { domCaptureRecords.removeFirst(domCaptureRecords.count - 40) }
         refreshLog()
     }
 
@@ -2749,7 +2941,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private func setExpandedContentHidden(_ hidden: Bool) {
         [headerView, statusLabel, progressLabel, progressView, processTitleLabel, processLabel,
          startButton, stopButton, startCaption, stopCaption, logTitleLabel, logView,
-         copyButton, clearButton, resizeHandle].forEach {
+         copyButton, clearButton, resizeHandle, domModeButton, domTypeControl, domCaptureButton].forEach {
             $0.isHidden = hidden
         }
         tuckHandle.isHidden = !hidden
