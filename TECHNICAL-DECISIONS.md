@@ -262,3 +262,16 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Evidence: source previously counted all WebViews without checking host or visibility; Apple documents WKWebView's own back-forward list and goBack().
 - References: https://developer.apple.com/documentation/webkit/wkwebview ; https://developer.apple.com/documentation/webkit/wkwebview/goback%28%29.
 - Consequence: selection is more specific but still requires on-device validation. This does not implement Product/Search/Store task behavior.
+
+### TD-027 — Manual DOM capture as a separate diagnostic mode
+
+- Date: 2026-12-22.
+- Status: IMPLEMENTED / NOT RUNTIME VERIFIED.
+- Decision: do not infer page selectors from automation logs. Add an explicit manual capture mode, with user-selected event type and a button that snapshots only the currently visible Lazada WKWebView.
+- Isolation: stop the periodic observer timer; disable automation; suppress normal appendLog writes while the mode is active. The DOM capture panel shows only structured snapshot records.
+- Payload: event/session IDs, timestamp, user event label, page title and path, headings, mission cards, visible interactive controls, product links, images, content nodes and bounded DOM paths/children. Search query is read only from an identified search input.
+- Privacy: strip URL query/hash, redact email/phone, omit raw page body text and full HTML, never inspect cookies/web storage/passwords or general form values, cap records at 40, keep data in memory and provide JSON copy. No network upload.
+- Safety: no timer polling or synthetic HID; no DOM click, scroll, navigation, claim, or automatic page-type classification. Multiple matching Lazada WebViews produce an error record.
+- Consequence: user must tap capture after each manual page transition; event label is selected manually. Snapshot records are volatile and should be copied before ending the session.
+- Source commits: 69c6c50bcfab2c89537e53ca8293a4d9c05981f6, 27a0cfdfd07e48f0dd6cee5ec4fcff3dfa453be3, cd1c2dfb6dd89b4e75333ea0b50bc97a632b5828.
+- Build/runtime: NOT TESTED.
