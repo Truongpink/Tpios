@@ -108,7 +108,7 @@ Mục tiêu: lấy DOM thật từ đúng màn hình Lazada do người dùng t�
 3. Chọn đúng nhãn sự kiện trên thanh phân loại: Danh sách nhiệm vụ / Danh sách sản phẩm / Chi tiết sản phẩm / Kết quả tìm kiếm / Gian hàng.
 4. Bấm **Ghi nhận DOM màn hình này** sau khi trang đã hiển thị ổn định. Mỗi lần bấm tạo một event có ID, timestamp, session ID và nhãn sự kiện.
 5. Lặp lại sau từng thao tác thủ công cần ghi lại. Không có polling, không tự click, không tự cuộn, không tự điều hướng và không tự claim.
-6. Bấm **Sao chép JSON** để lấy toàn bộ dữ liệu phiên; nên sao chép trước khi kết thúc phiên. **Xóa dữ liệu** chỉ xóa snapshot DOM hiện tại.
+6. Bấm **Sao chép JSON** để lấy toàn bộ dữ liệu phiên. Có thể sao chép sau khi kết thúc chế độ ghi DOM; dữ liệu vẫn được giữ trong bộ nhớ cho đến khi xóa, bắt đầu phiên mới hoặc đóng app. **Xóa dữ liệu** chỉ xóa snapshot DOM hiện tại.
 
 Payload có URL dạng origin + path (bỏ query/hash), page title, headings, mission cards, các link/button tương tác, product links, ảnh, các node có dấu hiệu title/price/SKU/rating/review/sold, cấu trúc ancestor/child có giới hạn và search query khi trường tìm kiếm được nhận diện rõ.
 
