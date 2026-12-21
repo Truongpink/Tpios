@@ -2741,6 +2741,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             domCaptureRecords.removeAll()
             domCaptureSequence = 0
             domCaptureSessionID = ""
+            titleLabel.text = "CÀO XU LAZADA"
             domModeButton.setTitle("Ghi DOM thủ công", for: .normal)
             logTitleLabel.text = "LOG CHẠM ĐIỂM DANH / NHẬN XU"
             copyButton.setTitle("Sao chép log", for: .normal)
@@ -2759,6 +2760,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             domCaptureRecords.removeAll()
             domCaptureSequence = 0
             domCaptureSessionID = UUID().uuidString
+            titleLabel.text = "GHI DOM LAZADA"
             domModeButton.setTitle("Kết thúc phiên ghi DOM", for: .normal)
             logTitleLabel.text = "DỮ LIỆU DOM ĐÃ GHI · KHÔNG TỰ ĐỘNG THAO TÁC"
             copyButton.setTitle("Sao chép JSON", for: .normal)
@@ -2767,6 +2769,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             domCaptureButton.isHidden = false
             refresh()
         }
+        let hideAutomationControls = domCaptureModeEnabled
+        [statusLabel, progressLabel, progressView, processTitleLabel, processLabel,
+         startButton, stopButton, startCaption, stopCaption].forEach { $0.isHidden = hideAutomationControls }
+        domTypeControl.isHidden = !domCaptureModeEnabled
+        domCaptureButton.isHidden = !domCaptureModeEnabled
         setNeedsLayout()
         layoutIfNeeded()
     }
@@ -2798,7 +2805,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             const r=e.getBoundingClientRect(),s=getComputedStyle(e);
             return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';
           };
-          const cleanText = value => (value||'').replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,'[email]').replace(/(?:\+?\d[\d .()-]{7,}\d)/g,'[phone]').replace(/\s+/g,' ').trim().slice(0,240);
+          const cleanText = value => (value||'').replace(/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/g,'[email]').replace(/(?:\\+?\\d[\\d .()-]{7,}\\d)/g,'[phone]').replace(/\\s+/g,' ').trim().slice(0,240);
           const safeURL = value => {
             try { const u=new URL(value,location.href); if(u.protocol!=='http:'&&u.protocol!=='https:')return ''; return u.origin+u.pathname; }
             catch(_) { return ''; }
@@ -2808,7 +2815,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             for(let depth=0;node&&node instanceof Element&&depth<5;depth++,node=node.parentElement){
               let part=node.tagName.toLowerCase();
               if(node.id)part+='#'+node.id.slice(0,60);
-              const classes=typeof node.className==='string'?node.className.trim().split(/\s+/).filter(Boolean).slice(0,3):[];
+              const classes=typeof node.className==='string'?node.className.trim().split(/\\s+/).filter(Boolean).slice(0,3):[];
               if(classes.length)part+='.'+classes.join('.');
               parts.unshift(part); if(node.id)break;
             }
@@ -2833,11 +2840,10 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           const headings=visibleNodes('h1,h2,h3,[role="heading"]').slice(0,20).map(e=>({tag:e.tagName.toLowerCase(),text:cleanText(e.innerText||e.textContent),path:selectorPath(e)}));
           const searchInput=Array.from(document.querySelectorAll('input')).find(e=>visible(e)&&((e.type||'').toLowerCase()==='search'||/search|tìm kiếm|keyword|query/i.test([e.placeholder,e.getAttribute('aria-label'),e.name].join(' '))));
           let searchQuery='';
-          if(searchInput){const q=(searchInput.value||'').trim();if(q.length<=120&&!/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/.test(q)&&!/(?:\+?\d[\d .()-]{7,}\d)/.test(q))searchQuery=cleanText(q);}
+          if(searchInput){const q=(searchInput.value||'').trim();if(q.length<=120&&!/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/.test(q)&&!/(?:\\+?\\d[\\d .()-]{7,}\\d)/.test(q))searchQuery=cleanText(q);}
           return {
             pageTitle:cleanText(document.title),currentURL:safeURL(location.href),host:location.host,path:location.pathname,
             headings,searchQuery,missionCards,interactive,productLinks,images,
-            pageText:cleanText(document.body?document.body.innerText:'').slice(0,5000),
             counts:{missionCards:document.querySelectorAll('.mission-item-center').length,interactive:document.querySelectorAll('a,button,[role="button"],[onclick]').length,images:document.images.length}
           };
         })();
@@ -2939,11 +2945,16 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     }
 
     private func setExpandedContentHidden(_ hidden: Bool) {
-        [headerView, statusLabel, progressLabel, progressView, processTitleLabel, processLabel,
-         startButton, stopButton, startCaption, stopCaption, logTitleLabel, logView,
-         copyButton, clearButton, resizeHandle, domModeButton, domTypeControl, domCaptureButton].forEach {
+        [headerView, logTitleLabel, logView, copyButton, clearButton, resizeHandle, domModeButton].forEach {
             $0.isHidden = hidden
         }
+        let hideAutomationControls = hidden || domCaptureModeEnabled
+        [statusLabel, progressLabel, progressView, processTitleLabel, processLabel,
+         startButton, stopButton, startCaption, stopCaption].forEach {
+            $0.isHidden = hideAutomationControls
+        }
+        domTypeControl.isHidden = hidden || !domCaptureModeEnabled
+        domCaptureButton.isHidden = hidden || !domCaptureModeEnabled
         tuckHandle.isHidden = !hidden
     }
 
