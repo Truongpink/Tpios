@@ -240,3 +240,12 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - No source code changed. Reason: the user's primary manual workflow evidence is not yet readable; implementing full task automation without it would violate ECC Verify First–Act Second and risk guessed behavior.
 - Required next step: upload the MP4 directly into the ChatGPT conversation. Then inspect the full sequence, save a step-by-step workflow document in the repo, map each task to the current state machine, implement evidence-backed fixes and append the next checkpoint.
 - Build / Actions / install / runtime NOT TESTED.
+
+
+## 2026-12-21 — CP-25: Video decoded; Product/Search/Store DOM evidence remains needed
+
+- The MP4 attachment in issue comment 7909242818 was successfully downloaded with the GitHub user-content download tool and reviewed. It is 6:02 minutes. See `CAOXU_MANUAL_WORKFLOW.md` for the observed sequence and timestamps.
+- VERIFIED: View any two deals requires two distinct product-detail visits; search tasks open a prefilled query and require N product-detail visits; “Xem 3 gian hàng giảm Xu xịn” visits three different brand stores. Timed visits, Merge Boss/GogoMatch, Check-in and notification tasks are also listed in the workflow document.
+- CP-25 source change adds DOM diagnostic evidence for visible image links/product candidates and returns mission action metadata. It does not auto-click or alter mission state.
+- Remaining blocker: actual Lazada WebView href/class/detail/store identity from runtime is not present in the video. Collect the bounded `DOM NHIỆM VỤ` log on a device run before implementing the task-specific click loop.
+- Build / Actions / install / runtime NOT TESTED.
