@@ -356,3 +356,13 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Protected: HID DOWN/UP, check-in, claim/OK, state persistence, observer cadence, task progress/log UI, popup recovery and generic timed-scroll.
 - Build / Actions / install / device runtime: NOT RUN. User runs workflow and device validation.
 - Next: implement dedicated task state machines only where the target can be identified and verified without guessed selectors; do not use generic scrolling as a substitute for Product/Search/Store.
+
+## CP-27 — Manual DOM capture trước khi triển khai handler
+
+- IMPLEMENTED trong TPIOSCaoXu.swift: chế độ ghi DOM thủ công tách khỏi automation; dừng observer timer; không gửi HID, click, scroll, điều hướng hoặc claim.
+- Người dùng chọn loại màn hình/event rồi bấm capture. Mỗi snapshot có event ID, timestamp, session ID và JSON payload có giới hạn.
+- DOM payload gồm mission cards, headings, interactive controls, product links, image references, content nodes (title/price/SKU/rating/review/sold), selector ancestry/children và search query được nhận diện.
+- Privacy: strip query/hash khỏi URL; redact email/phone; không đọc storage/cookies/password/form values; không dump raw HTML hoặc body text; cap 40 event; không upload.
+- Capture chỉ nhận một WKWebView Lazada hiển thị duy nhất; trường hợp không có hoặc nhiều ứng viên sẽ ghi capture error, không tự chọn.
+- Build / Actions / install / device runtime: NOT TESTED. Cần người dùng tự build và test trên iPhone.
+- Next: thu JSON snapshot cho từng màn hình trong video thủ công; đối chiếu selector/path/href thật trước khi thiết kế Product/Search/Store state machine. Không dùng log cũ làm thay thế.
