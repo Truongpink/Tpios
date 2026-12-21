@@ -2438,6 +2438,79 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         return "\(components.scheme ?? "https")://\(host)\(components.path)"
     }
 
+    private func domCaptureRoots() -> [(window: UIWindow, root: UIView)] {
+        let overlayLevel = self.window?.windowLevel ?? UIWindow.Level.alert + 1
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+            .flatMap { $0.windows }
+            .filter {
+                $0 !== self.window &&
+                !$0.isHidden &&
+                $0.alpha > 0.01 &&
+                $0.windowLevel < overlayLevel &&
+                $0.rootViewController != nil &&
+                $0.bounds.width > 1 && $0.bounds.height > 1
+            }
+
+        return windows.compactMap { window in
+            var controller = window.rootViewController
+            while let presented = controller?.presentedViewController {
+                controller = presented
+            }
+            guard let root = controller?.view, root.window === window else { return nil }
+            return (window: window, root: root)
+        }
+    }
+
+    private func domCaptureIsEffectivelyVisible(_ view: UIView) -> Bool {
+        var current: UIView? = view
+        while let node = current {
+            if node.isHidden || node.alpha <= 0.01 { return false }
+            current = node.superview
+        }
+        return view.window != nil
+    }
+
+    private func domCaptureViewSummary(in root: UIView) -> [String: Any] {
+        var classCounts: [String: Int] = [:]
+        var visibleCount = 0
+        var buttonCount = 0
+        var labelCount = 0
+        var textFieldCount = 0
+        var searchBarCount = 0
+        var scrollViewCount = 0
+
+        func visit(_ view: UIView) {
+            guard domCaptureIsEffectivelyVisible(view) else { return }
+            visibleCount += 1
+            let name = NSStringFromClass(type(of: view))
+            classCounts[name, default: 0] += 1
+            if view is UIButton { buttonCount += 1 }
+            if view is UILabel { labelCount += 1 }
+            if view is UITextField { textFieldCount += 1 }
+            if view is UISearchBar { searchBarCount += 1 }
+            if view is UIScrollView { scrollViewCount += 1 }
+            view.subviews.forEach(visit)
+        }
+
+        visit(root)
+        let topClasses = classCounts.sorted {
+            if $0.value != $1.value { return $0.value > $1.value }
+            return $0.key < $1.key
+        }.prefix(20).map { ["class": $0.key, "count": $0.value] as [String: Any] }
+
+        return [
+            "visible_view_count": visibleCount,
+            "button_count": buttonCount,
+            "label_count": labelCount,
+            "text_field_count": textFieldCount,
+            "search_bar_count": searchBarCount,
+            "scroll_view_count": scrollViewCount,
+            "top_view_classes": topClasses
+        ]
+    }
+
     private func visibleAppRoot() -> UIView? {
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
@@ -2782,22 +2855,85 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
     @objc private func captureDOMTapped() {
         guard domCaptureModeEnabled else { return }
-        guard let root = visibleAppRoot() else {
-            appendDOMCaptureError("Không tìm thấy cửa sổ ứng dụng đang hiển thị")
+        let roots = domCaptureRoots()
+        guard !roots.isEmpty else {
+            appendDOMCaptureError("Không tìm thấy cửa sổ nội dung foreground để kiểm tra")
             return
         }
-        let candidates = findWebViews(in: root).filter { webView in
-            guard webView.window != nil, !webView.isHidden, webView.alpha > 0.01,
-                  webView.bounds.width > 1, webView.bounds.height > 1,
-                  let host = webView.url?.host?.lowercased() else { return false }
-            return host.contains("lazada")
+
+        var candidates: [(webView: WKWebView, visibleArea: CGFloat, windowArea: CGFloat, info: [String: Any])] = []
+        var seen = Set<ObjectIdentifier>()
+        for entry in roots {
+            for webView in findWebViews(in: entry.root) {
+                let identity = ObjectIdentifier(webView)
+                guard seen.insert(identity).inserted,
+                      webView.window === entry.window,
+                      domCaptureIsEffectivelyVisible(webView),
+                      webView.bounds.width > 1, webView.bounds.height > 1 else { continue }
+
+                let frame = webView.convert(webView.bounds, to: entry.window)
+                let visibleFrame = frame.intersection(entry.window.bounds)
+                let visibleArea = max(0, visibleFrame.width) * max(0, visibleFrame.height)
+                let windowArea = max(1, entry.window.bounds.width * entry.window.bounds.height)
+                guard visibleArea > 1 else { continue }
+
+                let url = webView.url
+                var info: [String: Any] = [
+                    "class": NSStringFromClass(type(of: webView)),
+                    "host": url?.host ?? "",
+                    "path": url?.path ?? "",
+                    "has_url": url != nil,
+                    "can_go_back": webView.canGoBack,
+                    "visible_frame": NSStringFromCGRect(visibleFrame),
+                    "visible_area_ratio": Double(visibleArea / windowArea),
+                    "window_level": Double(entry.window.windowLevel.rawValue),
+                    "window_is_key": entry.window.isKeyWindow,
+                    "window_class": NSStringFromClass(type(of: entry.window))
+                ]
+                if let safeURL = url.flatMap({ sanitizedPageURL($0) }) {
+                    info["safe_url"] = safeURL
+                }
+                candidates.append((webView, visibleArea, windowArea, info))
+            }
         }
-        guard candidates.count == 1, let webView = candidates.first else {
-            appendDOMCaptureError(candidates.isEmpty
-                ? "Không tìm thấy WKWebView Lazada đang hiển thị"
-                : "Có nhiều WKWebView Lazada phù hợp; không tự chọn để tránh lấy nhầm trang")
+
+        let ranked = candidates.sorted { $0.visibleArea > $1.visibleArea }
+        let selected: WKWebView?
+        if ranked.count == 1 {
+            selected = ranked[0].visibleArea / ranked[0].windowArea >= 0.25 ? ranked[0].webView : nil
+        } else if let first = ranked.first, let second = ranked.dropFirst().first,
+                  first.visibleArea / first.windowArea >= 0.25,
+                  first.visibleArea >= second.visibleArea * 1.5 {
+            selected = first.webView
+        } else {
+            selected = nil
+        }
+
+        let rootSummaries: [[String: Any]] = roots.map { entry in
+            [
+                "window_class": NSStringFromClass(type(of: entry.window)),
+                "window_level": Double(entry.window.windowLevel.rawValue),
+                "window_is_key": entry.window.isKeyWindow,
+                "root_controller": entry.window.rootViewController.map { NSStringFromClass(type(of: $0)) } ?? "",
+                "view_summary": domCaptureViewSummary(in: entry.root)
+            ]
+        }
+        let discovery: [String: Any] = [
+            "foreground_window_count": roots.count,
+            "visible_webview_count": candidates.count,
+            "webview_candidates": ranked.map { $0.info },
+            "window_summaries": rootSummaries,
+            "selection_rule": "Chỉ chọn một WebView lớn duy nhất hoặc WebView lớn hơn ứng viên kế tiếp ít nhất 1.5 lần; không phụ thuộc host Lazada"
+        ]
+
+        guard let webView = selected else {
+            let message = candidates.isEmpty
+                ? "Không có WKWebView hiển thị trong các cửa sổ foreground; màn hình có thể là native hoặc dùng cơ chế hiển thị khác"
+                : "Có WKWebView nhưng không xác định được một WebView nội dung chính duy nhất; không tự chọn để tránh lấy nhầm"
+            appendDOMCaptureError(message, details: ["discovery": discovery])
             return
         }
+
         let labels = ["Danh sách nhiệm vụ", "Danh sách sản phẩm", "Chi tiết sản phẩm", "Kết quả tìm kiếm", "Gian hàng"]
         let eventLabel = labels[max(0, min(labels.count - 1, domTypeControl.selectedSegmentIndex))]
         let script = """
@@ -2853,14 +2989,23 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         """
         webView.evaluateJavaScript(script) { [weak self] result, error in
             guard let self, self.domCaptureModeEnabled else { return }
-            if let error { self.appendDOMCaptureError("WebKit không trả DOM: " + error.localizedDescription); return }
-            guard let payload = result as? [String: Any] else { self.appendDOMCaptureError("Kết quả DOM không đúng định dạng JSON"); return }
+            if let error {
+                self.appendDOMCaptureError("WebKit không trả DOM: " + error.localizedDescription,
+                                           details: ["discovery": discovery])
+                return
+            }
+            guard let payload = result as? [String: Any] else {
+                self.appendDOMCaptureError("Kết quả DOM không đúng định dạng JSON",
+                                           details: ["discovery": discovery])
+                return
+            }
             self.domCaptureSequence += 1
             var record: [String: Any] = [
                 "event_id": String(format: "DOM-%03d", self.domCaptureSequence),
                 "session_id": self.domCaptureSessionID,
                 "captured_at": ISO8601DateFormatter().string(from: Date()),
                 "user_event": eventLabel,
+                "discovery": discovery,
                 "page": payload
             ]
             if let url = webView.url { record["webview_url"] = self.sanitizedPageURL(url) ?? "" }
@@ -2870,15 +3015,17 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         }
     }
 
-    private func appendDOMCaptureError(_ message: String) {
+    private func appendDOMCaptureError(_ message: String, details: [String: Any] = [:]) {
         guard domCaptureModeEnabled else { return }
         domCaptureSequence += 1
-        domCaptureRecords.append([
+        var record: [String: Any] = [
             "event_id": String(format: "DOM-%03d", domCaptureSequence),
             "session_id": domCaptureSessionID,
             "captured_at": ISO8601DateFormatter().string(from: Date()),
             "capture_error": message
-        ])
+        ]
+        details.forEach { record[$0.key] = $0.value }
+        domCaptureRecords.append(record)
         if domCaptureRecords.count > 40 { domCaptureRecords.removeFirst(domCaptureRecords.count - 40) }
         refreshLog()
     }
