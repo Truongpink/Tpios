@@ -366,3 +366,15 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Capture chỉ nhận một WKWebView Lazada hiển thị duy nhất; trường hợp không có hoặc nhiều ứng viên sẽ ghi capture error, không tự chọn.
 - Build / Actions / install / device runtime: NOT TESTED. Cần người dùng tự build và test trên iPhone.
 - Next: thu JSON snapshot cho từng màn hình trong video thủ công; đối chiếu selector/path/href thật trước khi thiết kế Product/Search/Store state machine. Không dùng log cũ làm thay thế.
+
+
+## CP-28 — Sửa discovery màn hình khi ghi DOM thủ công
+
+- VERIFIED từ source CP-27: capture chỉ quét một root nội dung được chọn từ cửa sổ `.normal` và loại mọi WKWebView không có URL host chứa `lazada`. Điều kiện host là nguyên nhân trực tiếp khiến WebView có host khác hoặc URL chưa sẵn sàng bị loại; JSON CP-27 không chứng minh màn hình là native.
+- VERIFIED kiến trúc overlay: TPIOS tạo `TPIOSPassThroughWindow` ở `.alert + 1`; panel Cào Xu nằm trong cửa sổ overlay này. Discovery mới loại cửa sổ overlay của chính panel, không lấy nó làm nội dung Lazada.
+- IMPLEMENTED: quét mọi cửa sổ foreground phù hợp nằm dưới overlay; tìm WKWebView hiển thị bất kể host; kiểm tra cả trạng thái ẩn/alpha của ancestor và diện tích thực sự nhìn thấy.
+- IMPLEMENTED: chỉ chọn WebView duy nhất đủ lớn hoặc WebView chính có diện tích hiển thị vượt ứng viên kế tiếp ít nhất 1.5 lần và chiếm tối thiểu 25% cửa sổ. Nếu mơ hồ thì không chạy JavaScript và ghi candidate metadata.
+- IMPLEMENTED: nếu không có WKWebView, JSON ghi số lượng view native, button/label/text field/search bar/scroll view và top class names; không thu nội dung text hoặc giá trị nhập liệu.
+- Privacy: discovery chỉ ghi class, host/path, frame/diện tích, window metadata; URL an toàn loại query/hash; không đọc cookie/storage/password/form values; không upload.
+- NOT TESTED: Swift compile, build, Actions, install và capture runtime trên iPhone. Không kết luận màn hình tìm kiếm thực tế là native hay WebView cho đến khi có JSON CP-28 từ thiết bị.
+- Next: người dùng tự build, mở đúng màn hình tìm kiếm, chọn “Kết quả tìm kiếm”, bấm ghi DOM và gửi JSON. Chỉ sau đó mới xác định được loại view và selector thực tế.
