@@ -265,7 +265,7 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 ## 2026-12-22 — CP-27 handoff: manual DOM capture
 
 - Starting source: CP-26 main HEAD 87c23a6c5a1424241f48e06809fada15370731a1.
-- Source commits: 69c6c50bcfab2c89537e53ca8293a4d9c05981f6, 27a0cfdfd07e48f0dd6cee5ec4fcff3dfa453be3, cd1c2dfb6dd89b4e75333ea0b50bc97a632b5828.
+- Source commits: 69c6c50bcfab2c89537e53ca8293a4d9c05981f6, 27a0cfdfd07e48f0dd6cee5ec4fcff3dfa453be3, cd1c2dfb6dd89b4e75333ea0b50bc97a632b5828, e6bcd6903539cd734be598844e4648f65f2d872e.
 - Implemented a manual-only DOM capture mode in TPIOSCaoXu.swift; no automation action is invoked by the capture button.
 - Capture types: mission list, product list, product detail, search results, store.
 - Capture mode stops the two-second observer timer and suppresses normal operational logs. It records only explicit snapshots requested by the user.
