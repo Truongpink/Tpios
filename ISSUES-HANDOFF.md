@@ -229,3 +229,14 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - After evidence: implement dedicated product-browse state machine with unique product selection, HID tap, detail-page verification, dwell, Back, return verification and distinct-product counter. Search + Product requires a separate search stage and remains unsupported.
 - Protected: check-in, claim selector/OK flow, generic scroll, recovery/timeouts, progress and log UI.
 - Source changes NONE. Build / Actions / install / runtime NOT TESTED.
+
+
+## 2026-12-21 — CP-24: Manual Lazada workflow video received but not retrievable
+
+- User supplied GitHub issue comment https://github.com/Truongpink/Tpios/issues/1#issuecomment-7909242818 with attachment URL https://github.com/user-attachments/assets/5ebdcc68-3ad2-4bd2-a3e0-4b75c4159dc4.
+- GitHub API confirms the comment and attachment reference. The binary video is inaccessible through the current connector/web retrieval environment. Do not claim the video was watched or transcribed.
+- Current source audit confirms the CP-23 Product defect and broader gaps: Product/Video/Scroll share generic timed-scroll; Search/Game/Notification/Other have no dedicated handlers; product diagnostic only records text and cannot safely select a product.
+- Check-in, claim/OK, progress/log and recovery source paths were inspected and are protected pending video-based review.
+- No source code changed. Reason: the user's primary manual workflow evidence is not yet readable; implementing full task automation without it would violate ECC Verify First–Act Second and risk guessed behavior.
+- Required next step: upload the MP4 directly into the ChatGPT conversation. Then inspect the full sequence, save a step-by-step workflow document in the repo, map each task to the current state machine, implement evidence-backed fixes and append the next checkpoint.
+- Build / Actions / install / runtime NOT TESTED.
