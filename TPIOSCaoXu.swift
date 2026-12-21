@@ -588,13 +588,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         let isLazadaTarget = isLazadaProcess || lazadaWebView != nil
 
         var lines: [String] = []
-        var nativeViewCount = 0
-        var accessibilityCount = 0
         if isLazadaProcess {
             let snapshot = nativeVisibleLines(in: root)
             lines = snapshot.lines
-            nativeViewCount = snapshot.viewCount
-            accessibilityCount = snapshot.accessibilityCount
         }
 
         if !didLogObserverDiagnostics {
