@@ -50,6 +50,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private var lastObservedPageURL: String?
     private var lastObservedScreenSignature: String?
     private var lastDOMDiagnosticSignature: String?
+    private var loggedTaskPageDiagnosticKeys = Set<String>()
     private var lastNativeDiagnosticSignature: String?
 
     private var logs: [String] = []
@@ -693,6 +694,17 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             .filter(e => visible(e) && !e.parentElement?.closest('[class*="product"],[class*="goods"],[class*="item-card"]'))
             .map(e => compact(e.innerText || e.textContent))
             .filter(t => t.length >= 8 && t.length <= 180).slice(0, 12);
+          const imageLinks = Array.from(document.querySelectorAll('a[href]'))
+            .filter(e => visible(e) && !!e.querySelector('img'))
+            .map(e => {
+              const r = e.getBoundingClientRect();
+              return {text:compact(e.innerText || e.textContent).slice(0,100),href:(e.href || '').slice(0,180),
+                className:typeof e.className === 'string' ? e.className.slice(0,100) : '',
+                images:e.querySelectorAll('img').length,width:Math.round(r.width),height:Math.round(r.height)};
+            })
+            .filter(e => e.text.length >= 8 && e.href && e.width > 40 && e.height > 40)
+            .slice(0,12);
+          const productCandidates = imageLinks.filter(e => /(?:₫|đã bán|\\d+[.,]?\\d*\\s*đ)/i.test(e.text)).slice(0,10);
           const headings = Array.from(document.querySelectorAll('h1,h2,h3,[role="heading"]'))
             .filter(visible).map(e => compact(e.innerText || e.textContent)).filter(Boolean).slice(0, 8);
           const missionEntryPoint = (() => {
@@ -729,7 +741,10 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             pageTitle: compact(document.title),
             headings: headings,
             interactive: interactive,
+            missionActions: missionActions,
             productCards: productCards,
+            imageLinks: imageLinks,
+            productCandidates: productCandidates,
             lines: bodyLines.concat(leafLines)
               .map(t => t.trim())
               .filter(t => t.length > 1 && t.length < 180)
@@ -847,6 +862,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         "page=\(payload["pageTitle"] as? String ?? "")",
                         "headings=\((payload["headings"] as? [String] ?? []).joined(separator: " | "))",
                         "controls=\((payload["interactive"] as? [String] ?? []).prefix(18).joined(separator: " || "))",
+                        "missionActions=\(String(describing: (payload["missionActions"] as? [[String: Any]] ?? []).prefix(6)))",
+                        "productCandidates=\(String(describing: (payload["productCandidates"] as? [[String: Any]] ?? []).prefix(8)))",
+                        "imageLinks=\(String(describing: (payload["imageLinks"] as? [[String: Any]] ?? []).prefix(8)))",
                         "pageText=\(relevantPageLines)"
                     ]
                 } else {
@@ -856,6 +874,14 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 let diagnosticSignature = String(diagnostic.hashValue)
                 if !diagnostic.isEmpty {
                     self.lastDOMDiagnosticSignature = diagnosticSignature
+                    if let activeTaskName, !hasMissionsPage,
+                       !((payload["imageLinks"] as? [[String: Any]]) ?? []).isEmpty ||
+                       !((payload["productCandidates"] as? [[String: Any]]) ?? []).isEmpty {
+                        let diagnosticKey = activeTaskName + "|" + (pageURL ?? "")
+                        if self.loggedTaskPageDiagnosticKeys.insert(diagnosticKey).inserted {
+                            self.appendLog("DOM NHIỆM VỤ · " + String(diagnostic.prefix(1300)))
+                        }
+                    }
                 }
                 self.captureLazadaPageURLs(
                     pageURL: pageURL,
