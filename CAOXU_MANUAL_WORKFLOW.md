@@ -178,3 +178,13 @@ CP-35 đã xác minh khả năng kiến trúc ở mức mã nguồn, chưa có r
 - `CHMTouchBackend.m` đang dùng chính `UIApplication.sendEvent` để chuyển tiếp `UIEvent`/`UITouch` tổng hợp của TPIOS. Chưa chứng minh được bộ lọc phân biệt chắc chắn event vật lý và event tổng hợp, cũng như không xung đột với hook khác.
 - Vì vậy không có recorder thao tác Lazada nào được triển khai ở checkpoint này. Không dùng recorder overlay-only để tuyên bố đã ghi thao tác trên Lazada.
 - Toàn bộ quy trình Cào xu hiện tại tiếp tục giữ nguyên; không yêu cầu người dùng thay đổi thao tác hoặc cấu hình.
+
+
+## CP-39 — Một nút ghi DOM, tự nhận diện và lọc theo màn hình
+
+- Bỏ bộ chọn 5 phân đoạn (Nhiệm vụ / DS sản phẩm / Chi tiết SP / Tìm kiếm / Gian hàng). Giao diện ghi DOM chỉ còn một nhãn hướng dẫn và một nút **Ghi DOM nhiệm vụ này**.
+- WebView tự phân loại màn hình từ dấu hiệu DOM hiện có; chỉ xuất nhóm dữ liệu tương ứng. Nhiệm vụ: tối đa 8 thẻ và 2 control/thẻ. Danh sách/tìm kiếm/gian hàng: tối đa 5 liên kết sản phẩm. Chi tiết: tối đa 5 trường tiêu đề/giá và 4 nút hành động liên quan. Tìm kiếm chỉ đọc placeholder, không đọc nội dung người dùng nhập.
+- Không còn dump toàn bộ heading, action/link toàn trang hoặc nhóm content chung. URL bỏ query/hash; email/điện thoại được che. Nếu không nhận diện chắc chắn, chỉ ghi lỗi ngắn và không ghi DOM đại trà.
+- Native fallback giới hạn tối đa 10 text/control records; loại màn hình ghi rõ chưa phân loại.
+- Source commits: `1b0fb39fa0807b0e90427ebc8f52924b0d589d08` và `c87f10b0c4b220cd1182dd6c4cf8e4a43eaeeebd`.
+- Không sửa Touch Backend, task automation, thao tác chạm/cuộn/điều hướng/claim. Build, Actions, cài đặt và runtime iPhone: NOT TESTED; người dùng tự chạy workflow.
