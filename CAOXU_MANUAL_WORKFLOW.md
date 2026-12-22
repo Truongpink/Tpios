@@ -223,3 +223,14 @@ CP-35 đã xác minh khả năng kiến trúc ở mức mã nguồn, chưa có r
 6. Capture vẫn tối đa 40 nhiệm vụ, 4 control mỗi nhiệm vụ, một event; không tự cuộn, click, claim hoặc kích hoạt lazy-load.
 
 CP-43 status: source-level change committed; Swift build, Actions, install và iPhone runtime chưa kiểm tra. Người dùng tự chạy workflow.
+
+
+## CP-44 — Ghi nhận trang gian hàng
+
+1. Mở thủ công một gian hàng từ nhiệm vụ LazCoins.
+2. Bật Ghi DOM thủ công và bấm “Ghi DOM nhiệm vụ này”.
+3. Trang được nhận diện là Gian hàng khi URL có /shop/, có marker shop/seller/store-name đã biết, hoặc có ô tìm kiếm “Tìm trong cửa hàng” cùng ít nhất 2 tín hiệu header: “Gian hàng chính hãng”, “Theo Dõi”, “Cửa hàng N năm”.
+4. Payload trang gian hàng chỉ ghi store_page.url và recognition_evidence; không dump toàn bộ DOM, body text, sản phẩm hoặc controls.
+5. Nếu vẫn chưa nhận diện, gửi JSON lỗi và URL hiển thị trên thanh địa chỉ/trạng thái chia sẻ (nếu có); không nới điều kiện bằng suy đoán.
+
+CP-44 status: source-level change committed; Swift build, Actions, install và iPhone runtime chưa kiểm tra.
