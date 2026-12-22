@@ -3104,18 +3104,70 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           else if(productLinks.length>=2) screenType='Danh sách sản phẩm';
           if(screenType==='Chưa nhận diện') return {capture_error:'Không nhận diện chắc chắn loại màn hình Lazada; không ghi DOM đại trà để tránh dữ liệu thừa.'};
           const missionItems=screenType==='Danh sách nhiệm vụ'
-            ? missionNodes.map(e=>({
-                item:describe(e),
-                controls:Array.from(e.querySelectorAll('a,button,[role="button"],[tabindex],[onclick]'))
-                  .filter(rendered).slice(0,4).map(control=>{
-                    const detail=describe(control);
-                    const rawHref=control.getAttribute('href')||control.closest('a[href]')?.getAttribute('href')||'';
-                    const href=safeURL(rawHref);
-                    if(href)detail.href=href;
-                    detail.destination_status=href?'href_available_navigation_not_verified':'requires_user_click_observation';
-                    return detail;
-                  })
-              })) : [];
+            ? missionNodes.map(card=>{
+                const wrapper=card.closest('li.mission-item-wrapper')||(()=>{
+                  let node=card;
+                  for(let depth=0;depth<3&&node.parentElement;depth++){
+                    const parent=node.parentElement;
+                    if(parent.querySelectorAll('.mission-item-center').length!==1)break;
+                    node=parent;
+                  }
+                  return node;
+                })();
+                const wrapperClass=typeof wrapper.className==='string'?wrapper.className:'';
+                const wrapperInfo={
+                  tag:wrapper.tagName.toLowerCase(),
+                  class:cleanText(wrapperClass).slice(0,120),
+                  selector:selectorPath(wrapper)
+                };
+                const childSummary=Array.from(wrapper.children).slice(0,8).map(child=>({
+                  tag:child.tagName.toLowerCase(),
+                  class:cleanText(typeof child.className==='string'?child.className:'').slice(0,100),
+                  text:cleanText(child.innerText||child.textContent).slice(0,70)
+                }));
+                const selector='a,button,[role="button"],[tabindex],[onclick],.mission-item-btn-claim,.mission-item-btn-go,.mission-item-btn';
+                const candidates=Array.from(wrapper.querySelectorAll(selector));
+                if(card.matches(selector))candidates.unshift(card);
+                if(wrapper.matches(selector))candidates.unshift(wrapper);
+                const seenControls=new Set();
+                const controls=candidates.filter(control=>{
+                  if(!rendered(control)||seenControls.has(control))return false;
+                  seenControls.add(control);
+                  return true;
+                }).slice(0,4).map(control=>{
+                  const detail=describe(control);
+                  const rawHref=control.getAttribute('href')||control.closest('a[href]')?.getAttribute('href')||'';
+                  const href=safeURL(rawHref);
+                  const rawText=cleanText(control.innerText||control.textContent||control.getAttribute('aria-label')||control.getAttribute('title'));
+                  const marker=(String(control.className||'')+' '+rawText).toLowerCase();
+                  const isClaim=/claim|nhận/.test(marker);
+                  detail.mission_name=cleanText(card.innerText||card.textContent).slice(0,140);
+                  detail.control_type=isClaim?'claim':(/go|thực hiện|làm ngay|đi ngay|xem ngay|bắt đầu|tham gia/.test(marker)?'execute':'interactive');
+                  detail.control_selector=selectorPath(control);
+                  detail.onclick_present=control.hasAttribute('onclick');
+                  const data={};
+                  Array.from(control.attributes).filter(a=>a.name.startsWith('data-')).slice(0,8)
+                    .forEach(a=>data[a.name]=cleanText(a.value).slice(0,100));
+                  if(Object.keys(data).length)detail.data_attributes=data;
+                  if(href){
+                    detail.href=href;
+                    detail.destination_type='href';
+                    detail.destination_url=href;
+                    detail.destination_status='href_available_navigation_not_verified';
+                  }else{
+                    detail.destination_type=detail.onclick_present?'javascript_handler':'unknown_or_delegated';
+                    detail.destination_status='requires_user_click_observation';
+                  }
+                  return detail;
+                });
+                return {
+                  item:describe(card),
+                  wrapper:wrapperInfo,
+                  wrapper_children:childSummary,
+                  controls:controls,
+                  control_status:controls.length?'controls_found':'control_not_found'
+                };
+              }) : [];
           const productItems=(screenType==='Danh sách sản phẩm'||screenType==='Kết quả tìm kiếm')
             ? productLinks.slice(0,5).map(describe) : [];
           const storeItems=screenType==='Danh sách gian hàng'
