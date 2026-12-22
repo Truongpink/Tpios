@@ -378,3 +378,13 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Alternatives rejected: recorder chỉ ghi chạm trên overlay không đáp ứng yêu cầu ghi thao tác trên Lazada; hook toàn cục hiện tại chưa đạt ngưỡng an toàn.
 - Affected files: none. `TPIOSCaoXu.swift`, bootstrap, controller, WebView và touch backend không thay đổi.
 - Verification: source inspection only; no build, runtime or device test.
+
+
+## TD-034 — CHMTouchBackend là replay sink, không phải physical-touch recorder (2026-12-22)
+
+- Status: ACCEPTED for CP-37.
+- Evidence: `CHMTouchBackend.h/.m` accepts explicit coordinates and DOWN/UP phases, constructs synthetic UIKit/HID events and dispatches them. It has no physical digitizer input subscription or recording API. `TPIOSAutoClickEngine` is a wrapper around this dispatch path. `manualTargetTaps` is a WebView DOM click listener, not UIKit touch capture.
+- Decision: preserve the existing backend as a potential replay sink; do not modify it to pretend it can capture physical touches. Do not add a new global `UIApplication.sendEvent` swizzle until event forwarding, synthetic-event filtering, hook compatibility and lifecycle isolation are proven.
+- Replay boundary: DOWN/UP may support tap/hold after valid records exist. Swipe remains out of scope because MOVE is not implemented.
+- Protected: Cào xu state machine, observer, DOM, WebView, bootstrap, controller, menu and existing touch dispatch.
+- Source implementation: NONE. Build/runtime/device: NOT TESTED.
