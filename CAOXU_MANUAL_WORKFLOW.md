@@ -211,3 +211,15 @@ CP-35 đã xác minh khả năng kiến trúc ở mức mã nguồn, chưa có r
 5. Capture không tự bấm, không tự cuộn và không kích hoạt lazy-load. Nếu `mission_items_truncated=true`, hoặc nhiệm vụ chưa được tải vào DOM, không coi bản ghi là đầy đủ; tải phần còn lại bằng thao tác thủ công rồi capture lại.
 
 **Giới hạn:** trang đích thực tế của JavaScript/native action hoặc SPA không thể xác định chỉ bằng DOM snapshot. Không tự gán URL đích khi chưa có sự kiện điều hướng quan sát được.
+
+
+## CP-43 — Ghi control và trang đích khai báo của từng nhiệm vụ
+
+1. Mở danh sách “Nhiệm vụ hôm nay” của LazCoins, bật Ghi DOM thủ công, rồi bấm Ghi DOM nhiệm vụ này một lần.
+2. Mỗi mission_items[] tiếp tục có item; bổ sung wrapper (thẻ/class/selector), wrapper_children (tối đa 8 direct-child summaries), controls (tối đa 4 control) và control_status.
+3. Control có mission_name, control_type (execute, claim, interactive), selector, onclick_present, data_attributes giới hạn 8 thuộc tính. Href được ghi ở href/destination_url khi có.
+4. href_available_navigation_not_verified chỉ xác nhận DOM khai báo href, không xác nhận click sẽ điều hướng đúng đích. requires_user_click_observation yêu cầu người dùng tự bấm và capture/đối chiếu điều hướng thực tế. Không tự click nhiệm vụ hoặc nút nhận thưởng.
+5. control_not_found có nghĩa là chưa tìm thấy control tương tác được render trong wrapper tại thời điểm capture; không được tự suy đoán selector hoặc URL.
+6. Capture vẫn tối đa 40 nhiệm vụ, 4 control mỗi nhiệm vụ, một event; không tự cuộn, click, claim hoặc kích hoạt lazy-load.
+
+CP-43 status: source-level change committed; Swift build, Actions, install và iPhone runtime chưa kiểm tra. Người dùng tự chạy workflow.
