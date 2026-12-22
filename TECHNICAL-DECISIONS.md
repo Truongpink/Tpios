@@ -307,3 +307,12 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Select the largest foreground content window at/below `.normal`; refuse if the next eligible window is within 10% area. This excludes keyboard/alert windows above normal and avoids guessing between similar content windows.
 - Bound tree to 180 nodes and depth 8. Include class/frame/visibility, safe visible labels, placeholders, button enabled state, and scroll geometry. Never read UITextField.text or UISearchBar.text.
 - No inference from private Lazada class names alone; product/store identity requires captured hierarchy/text/geometry evidence.
+
+
+## TD-031 — Fix native scroll geometry serialization (2026-12-22)
+
+- Evidence: run #315 Swift compiler errors report `NSStringFromCGSize` and `NSStringFromCGPoint` are obsolete/replaced in Swift.
+- Decision: serialize `contentSize` as `width x height` and `contentOffset` as `x,y` using Swift interpolation. These values remain numeric and readable without deprecated Objective-C conversion functions.
+- Keep build and backup workflow YAML unchanged: failure occurred in source compilation, not workflow orchestration.
+- Remove unused `count` and `controls` locals in the no-claim branch to clear two compiler warnings without changing behavior.
+- Post-fix compile remains NOT TESTED; user must manually run the workflow.
