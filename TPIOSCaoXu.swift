@@ -3095,10 +3095,18 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           const headings=nodes('h1,h2,[role="heading"]').slice(0,3);
           const prices=nodes('[class*="price"],[data-price]').filter(e=>/[0-9]/.test(cleanText(e.innerText||e.textContent))).slice(0,4);
           const storeMarkers=nodes('[class*="shop-name"],[class*="seller-name"],[class*="store-name"],[class*="shopName"],[class*="sellerName"]').slice(0,3);
+          const storeSearch=searchFields.some(field=>/tìm trong cửa hàng/i.test(field.placeholder));
+          const visiblePageText=cleanText(document.body?.innerText||'').slice(0,6000);
+          const storeHeaderEvidence=[
+            /gian hàng chính hãng/i.test(visiblePageText)?'official_store_label':null,
+            /theo dõi/i.test(visiblePageText)?'follow_label':null,
+            /cửa hàng\s+\d+\s*năm/i.test(visiblePageText)?'store_age_label':null
+          ].filter(Boolean);
+          const isStorePage=path.startsWith('/shop/')||storeMarkers.length>0||(storeSearch&&storeHeaderEvidence.length>=2);
           let screenType='Chưa nhận diện';
           if(missionNodes.length) screenType='Danh sách nhiệm vụ';
           else if(storeLinks.length>=1) screenType='Danh sách gian hàng';
-          else if(path.startsWith('/shop/')||storeMarkers.length) screenType='Gian hàng';
+          else if(isStorePage) screenType='Gian hàng';
           else if(headings.some(e=>e.tagName.toLowerCase()==='h1')&&prices.length>0&&productLinks.length<=1) screenType='Chi tiết sản phẩm';
           else if(searchFields.length>0&&productLinks.length>0) screenType='Kết quả tìm kiếm';
           else if(productLinks.length>=2) screenType='Danh sách sản phẩm';
@@ -3186,6 +3194,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           }
           if(productItems.length) payload.product_items=productItems;
           if(storeItems.length) payload.store_items=storeItems;
+          if(screenType==='Gian hàng') {
+            payload.store_page={
+              url:safeURL(location.href),
+              recognition_evidence:path.startsWith('/shop/')?'shop_path':(storeMarkers.length?'store_marker':'store_search_and_header')
+            };
+          }
           if(screenType==='Kết quả tìm kiếm'&&searchFields.length) payload.search_fields=searchFields;
           if(detailActions.length) payload.detail_actions=detailActions;
           return payload;
