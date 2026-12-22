@@ -201,3 +201,13 @@ CP-35 đã xác minh khả năng kiến trúc ở mức mã nguồn, chưa có r
 - Build/Actions/iPhone runtime chưa được chạy; cần user tự build và ghi lại DOM mới để xác nhận phân loại trên thiết bị.
 
 - Follow-up source commit `f486b061ececdd774f32797169e75376c90f2866`: fixed a malformed leftover fragment in the store-page classification condition; the final source was fetched again and checked for the exact clean condition.
+
+## CP-42 — Ghi một lần danh sách nhiệm vụ và liên kết nút thực hiện
+
+1. Mở cửa sổ “Nhiệm vụ hôm nay” trong Lazada, sau đó bật `Ghi DOM thủ công`.
+2. Bấm `Ghi DOM nhiệm vụ này` một lần khi danh sách đang mở. Capture gom tất cả `.mission-item-center` đã render trong DOM vào một event `Danh sách nhiệm vụ`, tối đa 40 thẻ; không yêu cầu thẻ phải nằm trong viewport.
+3. Trong JSON, kiểm tra `mission_count`, `mission_items`, `mission_items_truncated`, `source_url`. Mỗi `mission_items[]` có `item` và `controls[]`; control có `href` khi có anchor link, cùng `destination_status`.
+4. `href_available_navigation_not_verified` chỉ có nghĩa là tìm thấy liên kết khai báo; chưa chứng minh click sẽ đi đúng URL. `requires_user_click_observation` nghĩa là control không cung cấp href đọc được, thường cần quan sát thao tác click thực tế để xác định đích.
+5. Capture không tự bấm, không tự cuộn và không kích hoạt lazy-load. Nếu `mission_items_truncated=true`, hoặc nhiệm vụ chưa được tải vào DOM, không coi bản ghi là đầy đủ; tải phần còn lại bằng thao tác thủ công rồi capture lại.
+
+**Giới hạn:** trang đích thực tế của JavaScript/native action hoặc SPA không thể xác định chỉ bằng DOM snapshot. Không tự gán URL đích khi chưa có sự kiện điều hướng quan sát được.
