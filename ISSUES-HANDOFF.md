@@ -307,3 +307,13 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - No automation side effects: no tap, scroll, navigation, or reward claim.
 - NOT TESTED: Swift build, Actions, install, device runtime. Do not dispatch/rerun Actions; user runs build manually.
 - Next evidence: user manually opens the Lazada search result screen, selects `Kết quả tìm kiếm`, taps `Ghi nhận DOM màn hình này`, then copies JSON. Inspect the actual parent/child structure and labels before classifying any cell as a product card.
+
+
+## 2026-12-22 — CP-31 handoff: Swift compiler repair
+
+- Failed run: Build TPIOS dylib #315, ID `50973629889`, commit `5d912f0be805c679654b24d093408c4bc5ad7e31`.
+- Failed job: `build`, job ID `157364770291`; Objective-C compile passed, Swift compile failed.
+- Fatal lines: `TPIOSCaoXu.swift:2913` (`NSStringFromCGSize`) and `:2914` (`NSStringFromCGPoint`), both obsolete in current Swift.
+- Fix: use interpolated numeric strings for scroll content size and offset; remove two unused locals flagged in same compile.
+- Workflow YAML inspected; no changes required. No Actions dispatch/rerun, release or install performed.
+- Next: user manually runs Build TPIOS dylib. If another compiler error appears, share the new run result/log for evidence-based follow-up.
