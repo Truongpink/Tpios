@@ -2471,45 +2471,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         return view.window != nil
     }
 
-    private func domCaptureViewSummary(in root: UIView) -> [String: Any] {
-        var classCounts: [String: Int] = [:]
-        var visibleCount = 0
-        var buttonCount = 0
-        var labelCount = 0
-        var textFieldCount = 0
-        var searchBarCount = 0
-        var scrollViewCount = 0
-
-        func visit(_ view: UIView) {
-            guard domCaptureIsEffectivelyVisible(view) else { return }
-            visibleCount += 1
-            let name = NSStringFromClass(type(of: view))
-            classCounts[name, default: 0] += 1
-            if view is UIButton { buttonCount += 1 }
-            if view is UILabel { labelCount += 1 }
-            if view is UITextField { textFieldCount += 1 }
-            if view is UISearchBar { searchBarCount += 1 }
-            if view is UIScrollView { scrollViewCount += 1 }
-            view.subviews.forEach(visit)
-        }
-
-        visit(root)
-        let topClasses = classCounts.sorted {
-            if $0.value != $1.value { return $0.value > $1.value }
-            return $0.key < $1.key
-        }.prefix(20).map { ["class": $0.key, "count": $0.value] as [String: Any] }
-
-        return [
-            "visible_view_count": visibleCount,
-            "button_count": buttonCount,
-            "label_count": labelCount,
-            "text_field_count": textFieldCount,
-            "search_bar_count": searchBarCount,
-            "scroll_view_count": scrollViewCount,
-            "top_view_classes": topClasses
-        ]
-    }
-
     private func visibleAppRoot() -> UIView? {
         let windows = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
@@ -2868,71 +2829,72 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         return String(phoneSafe.prefix(limit))
     }
 
-    private func domCaptureNativeHierarchy(in root: UIView) -> [String: Any] {
-        var capturedCount = 0
-        let maximumNodes = 180
+    private func domCaptureNativeElements(in root: UIView) -> [[String: Any]] {
+        var elements: [[String: Any]] = []
+        var seen = Set<String>()
+        let genericClasses: Set<String> = [
+            "UIView", "UIControl", "UILabel", "UIButton", "UIImageView",
+            "UIScrollView", "UITableView", "UICollectionView",
+            "UITableViewCell", "UICollectionViewCell",
+            "UILayoutContainerView", "UITransitionView", "UIWindow"
+        ]
 
-        func describe(_ view: UIView, depth: Int) -> [String: Any] {
-            capturedCount += 1
-            let frame = view.convert(view.bounds, to: root)
-            let clipped = frame.intersection(root.bounds)
-            var item: [String: Any] = [
-                "class": NSStringFromClass(type(of: view)),
-                "frame": NSCoder.string(for: frame),
-                "visible_frame": NSCoder.string(for: clipped),
-                "hidden": view.isHidden,
-                "alpha": Double(view.alpha),
-                "depth": depth
-            ]
+        func visit(_ view: UIView, parentCustomClass: String?, depth: Int) {
+            guard elements.count < 32, depth < 14,
+                  domCaptureIsEffectivelyVisible(view) else { return }
 
-            if let label = view as? UILabel,
-               let text = domCaptureSafeText(label.text) {
-                item["text"] = text
-            }
-            if let button = view as? UIButton {
-                if let title = domCaptureSafeText(button.currentTitle) { item["title"] = title }
-                if let label = domCaptureSafeText(button.accessibilityLabel) { item["accessibility_label"] = label }
-                item["enabled"] = button.isEnabled
-            } else if !(view is UITextField), !(view is UISearchBar),
-                      let label = domCaptureSafeText(view.accessibilityLabel) {
-                item["accessibility_label"] = label
-            }
+            let className = NSStringFromClass(type(of: view))
+            let customClass = genericClasses.contains(className) ? nil : className
+            var text: String?
+            var kind: String?
+            var enabled: Bool?
 
-            if let field = view as? UITextField {
-                item["control_type"] = "text_field"
-                if let placeholder = domCaptureSafeText(field.placeholder) { item["placeholder"] = placeholder }
-                // Deliberately never read UITextField.text or secure-entry content.
+            if let label = view as? UILabel {
+                text = domCaptureSafeText(label.text, limit: 180)
+                kind = "label"
+            } else if let button = view as? UIButton {
+                text = domCaptureSafeText(button.currentTitle, limit: 120)
+                    ?? domCaptureSafeText(button.accessibilityLabel, limit: 120)
+                kind = "button"
+                enabled = button.isEnabled
+            } else if let field = view as? UITextField {
+                text = domCaptureSafeText(field.placeholder, limit: 100)
+                kind = "input_placeholder"
+                // Never read text entered by the user.
             } else if let search = view as? UISearchBar {
-                item["control_type"] = "search_bar"
-                if let placeholder = domCaptureSafeText(search.placeholder) { item["placeholder"] = placeholder }
-                // Deliberately never read search.text.
-            } else if let scroll = view as? UIScrollView {
-                item["control_type"] = "scroll_view"
-                item["content_size"] = "\(scroll.contentSize.width)x\(scroll.contentSize.height)"
-                item["content_offset"] = "\(scroll.contentOffset.x),\(scroll.contentOffset.y)"
-            } else if view is UIButton {
-                item["control_type"] = "button"
+                text = domCaptureSafeText(search.placeholder, limit: 100)
+                kind = "search_placeholder"
+                // Never read the current search query.
+            } else if !(view is UITextField), !(view is UISearchBar) {
+                text = domCaptureSafeText(view.accessibilityLabel, limit: 160)
+                if text != nil { kind = "accessibility_control" }
             }
 
-            if depth < 8 && capturedCount < maximumNodes {
-                var children: [[String: Any]] = []
-                for child in view.subviews where domCaptureIsEffectivelyVisible(child) {
-                    if capturedCount >= maximumNodes { break }
-                    children.append(describe(child, depth: depth + 1))
+            if let text, let kind, text.count >= 2 {
+                let key = kind + "|" + text.folding(
+                    options: [.caseInsensitive, .diacriticInsensitive], locale: .current
+                )
+                if seen.insert(key).inserted {
+                    var item: [String: Any] = [
+                        "kind": kind,
+                        "text": text
+                    ]
+                    if let customClass { item["class"] = customClass }
+                    if let parentCustomClass { item["container_class"] = parentCustomClass }
+                    if let enabled { item["enabled"] = enabled }
+                    elements.append(item)
                 }
-                if !children.isEmpty { item["children"] = children }
             }
-            return item
+
+            let nextParent = customClass ?? parentCustomClass
+            for child in view.subviews {
+                if elements.count >= 32 { break }
+                visit(child, parentCustomClass: nextParent, depth: depth + 1)
+            }
         }
 
-        let tree = describe(root, depth: 0)
-        return [
-            "root_class": NSStringFromClass(type(of: root)),
-            "node_count": capturedCount,
-            "node_limit": maximumNodes,
-            "max_depth": 8,
-            "hierarchy": tree
-        ]
+        visit(root, parentCustomClass: nil, depth: 0)
+        return elements
     }
 
     private func domCaptureNativeScreenType() -> String {
@@ -2944,11 +2906,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         guard domCaptureModeEnabled else { return }
         let roots = domCaptureRoots()
         guard !roots.isEmpty else {
-            appendDOMCaptureError("Không tìm thấy cửa sổ nội dung foreground để kiểm tra")
+            appendDOMCaptureError("Không tìm thấy màn hình Lazada đang hiển thị")
             return
         }
 
-        var candidates: [(webView: WKWebView, visibleArea: CGFloat, windowArea: CGFloat, info: [String: Any])] = []
+        var candidates: [(webView: WKWebView, visibleArea: CGFloat, windowArea: CGFloat)] = []
         var seen = Set<ObjectIdentifier>()
         for entry in roots {
             for webView in findWebViews(in: entry.root) {
@@ -2963,24 +2925,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 let visibleArea = max(0, visibleFrame.width) * max(0, visibleFrame.height)
                 let windowArea = max(1, entry.window.bounds.width * entry.window.bounds.height)
                 guard visibleArea > 1 else { continue }
-
-                let url = webView.url
-                var info: [String: Any] = [
-                    "class": NSStringFromClass(type(of: webView)),
-                    "host": url?.host ?? "",
-                    "path": url?.path ?? "",
-                    "has_url": url != nil,
-                    "can_go_back": webView.canGoBack,
-                    "visible_frame": NSCoder.string(for: visibleFrame),
-                    "visible_area_ratio": Double(visibleArea / windowArea),
-                    "window_level": Double(entry.window.windowLevel.rawValue),
-                    "window_is_key": entry.window.isKeyWindow,
-                    "window_class": NSStringFromClass(type(of: entry.window))
-                ]
-                if let safeURL = url.flatMap({ sanitizedPageURL($0) }) {
-                    info["safe_url"] = safeURL
-                }
-                candidates.append((webView, visibleArea, windowArea, info))
+                candidates.append((webView, visibleArea, windowArea))
             }
         }
 
@@ -2996,71 +2941,53 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             selected = nil
         }
 
-        let rootSummaries: [[String: Any]] = roots.map { entry in
-            [
-                "window_class": NSStringFromClass(type(of: entry.window)),
-                "window_level": Double(entry.window.windowLevel.rawValue),
-                "window_is_key": entry.window.isKeyWindow,
-                "root_controller": entry.window.rootViewController.map { NSStringFromClass(type(of: $0)) } ?? "",
-                "view_summary": domCaptureViewSummary(in: entry.root)
-            ]
-        }
-        let discovery: [String: Any] = [
-            "foreground_window_count": roots.count,
-            "visible_webview_count": candidates.count,
-            "webview_candidates": ranked.map { $0.info },
-            "window_summaries": rootSummaries,
-            "selection_rule": "Chỉ chọn một WebView lớn duy nhất hoặc WebView lớn hơn ứng viên kế tiếp ít nhất 1.5 lần; không phụ thuộc host Lazada"
-        ]
+        let labels = ["Danh sách nhiệm vụ", "Danh sách sản phẩm", "Chi tiết sản phẩm", "Kết quả tìm kiếm", "Gian hàng"]
+        let eventLabel = labels[max(0, min(labels.count - 1, domTypeControl.selectedSegmentIndex))]
 
         guard let webView = selected else {
-            if candidates.isEmpty {
-                let nativeRoots = roots.filter { $0.window.windowLevel <= .normal }
-                let rankedRoots = nativeRoots.sorted {
-                    ($0.window.bounds.width * $0.window.bounds.height) >
-                    ($1.window.bounds.width * $1.window.bounds.height)
-                }
-                guard let nativeRoot = rankedRoots.first else {
-                    appendDOMCaptureError("Không có cửa sổ native phù hợp để ghi nhận", details: ["discovery": discovery])
-                    return
-                }
-                let rootArea = nativeRoot.window.bounds.width * nativeRoot.window.bounds.height
-                let nextArea = rankedRoots.dropFirst().first.map {
-                    $0.window.bounds.width * $0.window.bounds.height
-                } ?? 0
-                guard rootArea > 1, nextArea == 0 || rootArea >= nextArea * 1.1 else {
-                    appendDOMCaptureError("Có nhiều cửa sổ native tương đương; không tự chọn màn hình", details: ["discovery": discovery])
-                    return
-                }
-                let eventLabel = domCaptureNativeScreenType()
-                let nativePayload = domCaptureNativeHierarchy(in: nativeRoot.root)
-                domCaptureSequence += 1
-                let record: [String: Any] = [
-                    "event_id": String(format: "DOM-%03d", domCaptureSequence),
-                    "session_id": domCaptureSessionID,
-                    "captured_at": ISO8601DateFormatter().string(from: Date()),
-                    "screen_type": eventLabel,
-                    "capture_mode": "native_uikit_view_hierarchy",
-                    "root_controller": nativeRoot.window.rootViewController.map { NSStringFromClass(type(of: $0)) } ?? "",
-                    "window_class": NSStringFromClass(type(of: nativeRoot.window)),
-                    "window_is_key": nativeRoot.window.isKeyWindow,
-                    "discovery": discovery,
-                    "native_view_hierarchy": nativePayload
-                ]
-                domCaptureRecords.append(record)
-                if domCaptureRecords.count > 40 { domCaptureRecords.removeFirst(domCaptureRecords.count - 40) }
-                refreshLog()
+            if !candidates.isEmpty {
+                appendDOMCaptureError("Có nhiều WebView phù hợp; không thể xác định màn hình cần ghi")
                 return
             }
-            appendDOMCaptureError(
-                "Có WKWebView nhưng không xác định được một WebView nội dung chính duy nhất; không tự chọn để tránh lấy nhầm",
-                details: ["discovery": discovery]
-            )
+
+            let nativeRoots = roots.filter { $0.window.windowLevel <= .normal }
+            let rankedRoots = nativeRoots.sorted {
+                ($0.window.bounds.width * $0.window.bounds.height) >
+                ($1.window.bounds.width * $1.window.bounds.height)
+            }
+            guard let nativeRoot = rankedRoots.first else {
+                appendDOMCaptureError("Không tìm thấy màn hình native phù hợp")
+                return
+            }
+            let rootArea = nativeRoot.window.bounds.width * nativeRoot.window.bounds.height
+            let nextArea = rankedRoots.dropFirst().first.map {
+                $0.window.bounds.width * $0.window.bounds.height
+            } ?? 0
+            guard rootArea > 1, nextArea == 0 || rootArea >= nextArea * 1.1 else {
+                appendDOMCaptureError("Có nhiều màn hình native tương đương; không tự chọn")
+                return
+            }
+
+            let elements = domCaptureNativeElements(in: nativeRoot.root)
+            guard !elements.isEmpty else {
+                appendDOMCaptureError("Không tìm thấy chữ hoặc nút hữu ích trên màn hình này")
+                return
+            }
+
+            domCaptureSequence += 1
+            let record: [String: Any] = [
+                "event_id": String(format: "DOM-%03d", domCaptureSequence),
+                "session_id": domCaptureSessionID,
+                "captured_at": ISO8601DateFormatter().string(from: Date()),
+                "screen_type": eventLabel,
+                "elements": elements
+            ]
+            domCaptureRecords.append(record)
+            if domCaptureRecords.count > 40 { domCaptureRecords.removeFirst(domCaptureRecords.count - 40) }
+            refreshLog()
             return
         }
 
-        let labels = ["Danh sách nhiệm vụ", "Danh sách sản phẩm", "Chi tiết sản phẩm", "Kết quả tìm kiếm", "Gian hàng"]
-        let eventLabel = labels[max(0, min(labels.count - 1, domTypeControl.selectedSegmentIndex))]
         let script = """
         (function() {
           const visible = e => {
@@ -3068,72 +2995,71 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             const r=e.getBoundingClientRect(),s=getComputedStyle(e);
             return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';
           };
-          const cleanText = value => (value||'').replace(/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/g,'[email]').replace(/(?:\\+?\\d[\\d .()-]{7,}\\d)/g,'[phone]').replace(/\\s+/g,' ').trim().slice(0,240);
+          const cleanText = value => (value||'')
+            .replace(/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/g,'[email]')
+            .replace(/(?:\\+?\\d[\\d .()-]{7,}\\d)/g,'[phone]')
+            .replace(/\\s+/g,' ').trim().slice(0,180);
           const safeURL = value => {
-            try { const u=new URL(value,location.href); if(u.protocol!=='http:'&&u.protocol!=='https:')return ''; return u.origin+u.pathname; }
+            try { const u=new URL(value,location.href); if(u.protocol!=='https:'&&u.protocol!=='http:')return ''; return u.origin+u.pathname; }
             catch(_) { return ''; }
           };
           const selectorPath = element => {
             const parts=[]; let node=element;
-            for(let depth=0;node&&node instanceof Element&&depth<5;depth++,node=node.parentElement){
+            for(let depth=0;node&&node instanceof Element&&depth<4;depth++,node=node.parentElement){
               let part=node.tagName.toLowerCase();
-              if(node.id)part+='#'+node.id.slice(0,60);
-              const classes=typeof node.className==='string'?node.className.trim().split(/\\s+/).filter(Boolean).slice(0,3):[];
+              if(node.id)part+='#'+node.id.slice(0,48);
+              const classes=typeof node.className==='string'?node.className.trim().split(/\\s+/).filter(Boolean).slice(0,2):[];
               if(classes.length)part+='.'+classes.join('.');
               parts.unshift(part); if(node.id)break;
             }
             return parts.join(' > ');
           };
-          const describe = (element, depth=0) => {
+          const describe = element => {
             const tag=element.tagName.toLowerCase(),attrs={};
-            ['id','class','role','aria-label','title','name','type','data-testid','data-spm'].forEach(key=>{
-              const value=element.getAttribute(key); if(value)attrs[key]=cleanText(value).slice(0,120);
+            ['id','class','role','aria-label','data-testid'].forEach(key=>{
+              const value=element.getAttribute(key); if(value)attrs[key]=cleanText(value).slice(0,80);
             });
             const item={tag,attrs,path:selectorPath(element),text:cleanText(element.innerText||element.textContent)};
-            if(tag==='a')item.href=safeURL(element.href);
-            if(tag==='img')item.image=safeURL(element.currentSrc||element.src);
-            if(depth<2){const children=Array.from(element.children).filter(visible).slice(0,8);if(children.length)item.children=children.map(child=>describe(child,depth+1));}
+            if(tag==='a'){const href=safeURL(element.href);if(href)item.href=href;}
             return item;
           };
-          const visibleNodes=selector=>Array.from(document.querySelectorAll(selector)).filter(visible);
-          const missionCards=visibleNodes('.mission-item-center').slice(0,30).map(describe);
-          const interactive=visibleNodes('a,button,[role="button"],[onclick]').slice(0,45).map(describe);
-          const productLinks=visibleNodes('a').filter(a=>a.querySelector('img')||/product|item|sku/i.test(a.href||'')||/₫|đ|đánh giá|sold|đã bán/i.test(a.innerText||'')).slice(0,30).map(describe);
-          const images=visibleNodes('img').slice(0,30).map(describe);
-          const headings=visibleNodes('h1,h2,h3,[role="heading"]').slice(0,20).map(e=>({tag:e.tagName.toLowerCase(),text:cleanText(e.innerText||e.textContent),path:selectorPath(e)}));
-          const contentNodes=visibleNodes('h1,h2,h3,[class*="price"],[class*="Price"],[class*="title"],[class*="Title"],[class*="sku"],[class*="rating"],[class*="review"],[class*="sold"],[data-price]').slice(0,40).map(describe);
-          const searchInput=Array.from(document.querySelectorAll('input')).find(e=>visible(e)&&((e.type||'').toLowerCase()==='search'||/search|tìm kiếm|keyword|query/i.test([e.placeholder,e.getAttribute('aria-label'),e.name].join(' '))));
-          let searchQuery='';
-          if(searchInput){const q=(searchInput.value||'').trim();if(q.length<=120&&!/[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}/.test(q)&&!/(?:\\+?\\d[\\d .()-]{7,}\\d)/.test(q))searchQuery=cleanText(q);}
+          const nodes=selector=>Array.from(document.querySelectorAll(selector)).filter(visible);
+          const screenType=__SCREEN_TYPE__;
+          const missions=screenType==='Danh sách nhiệm vụ'
+            ? nodes('.mission-item-center').slice(0,12).map(describe) : [];
+          const products=(screenType==='Danh sách sản phẩm'||screenType==='Kết quả tìm kiếm')
+            ? nodes('a').filter(a=>a.querySelector('img')||/product|item|sku/i.test(a.href||'')||/₫|đ|đánh giá|sold|đã bán/i.test(a.innerText||'')).slice(0,12).map(describe) : [];
+          const content=(screenType==='Chi tiết sản phẩm'||screenType==='Kết quả tìm kiếm'||screenType==='Gian hàng')
+            ? nodes('h1,h2,h3,[class*="price"],[class*="Price"],[class*="title"],[class*="Title"],[class*="sku"],[class*="rating"],[class*="review"],[class*="sold"],[data-price]').slice(0,14).map(describe) : [];
+          const actions=nodes('a,button,[role="button"],[onclick]').slice(0,12).map(describe);
+          const headings=nodes('h1,h2,h3,[role="heading"]').slice(0,5).map(e=>({tag:e.tagName.toLowerCase(),text:cleanText(e.innerText||e.textContent)}));
           return {
-            pageTitle:cleanText(document.title),currentURL:safeURL(location.href),host:location.host,path:location.pathname,
-            headings,contentNodes,searchQuery,missionCards,interactive,productLinks,images,
-            counts:{missionCards:document.querySelectorAll('.mission-item-center').length,interactive:document.querySelectorAll('a,button,[role="button"],[onclick]').length,images:document.images.length}
+            title:cleanText(document.title),
+            url:safeURL(location.href),
+            screen_type:screenType,
+            headings,missions,products,content,actions
           };
         })();
-        """
+        """.replacingOccurrences(of: "__SCREEN_TYPE__", with: String(data: try! JSONSerialization.data(withJSONObject: eventLabel), encoding: .utf8)!)
+
         webView.evaluateJavaScript(script) { [weak self] result, error in
             guard let self, self.domCaptureModeEnabled else { return }
             if let error {
-                self.appendDOMCaptureError("WebKit không trả DOM: " + error.localizedDescription,
-                                           details: ["discovery": discovery])
+                self.appendDOMCaptureError("Không đọc được nội dung trang Lazada: " + error.localizedDescription)
                 return
             }
             guard let payload = result as? [String: Any] else {
-                self.appendDOMCaptureError("Kết quả DOM không đúng định dạng JSON",
-                                           details: ["discovery": discovery])
+                self.appendDOMCaptureError("Nội dung trang không trả về dữ liệu hợp lệ")
                 return
             }
             self.domCaptureSequence += 1
-            var record: [String: Any] = [
+            let record: [String: Any] = [
                 "event_id": String(format: "DOM-%03d", self.domCaptureSequence),
                 "session_id": self.domCaptureSessionID,
                 "captured_at": ISO8601DateFormatter().string(from: Date()),
-                "user_event": eventLabel,
-                "discovery": discovery,
+                "screen_type": eventLabel,
                 "page": payload
             ]
-            if let url = webView.url { record["webview_url"] = self.sanitizedPageURL(url) ?? "" }
             self.domCaptureRecords.append(record)
             if self.domCaptureRecords.count > 40 { self.domCaptureRecords.removeFirst(self.domCaptureRecords.count - 40) }
             self.refreshLog()
