@@ -484,3 +484,25 @@ Research complete; no source code changed in this checkpoint. The next implement
 - Build/Actions/install/device: NOT RUN.
 - Trạng thái: RESEARCHED; IMPLEMENTED = NO; VERIFIED runtime = NO.
 - Điều kiện mở lại: cần một cơ chế quan sát chạm thật có hợp đồng chuyển tiếp event rõ ràng, nhận diện HID tổng hợp đáng tin cậy, kiểm soát vòng đời không xung đột và bằng chứng test độc lập trước khi tích hợp. Nếu không có, giữ nguyên quyết định dừng.
+
+
+## CP-37 — Dùng CHMTouchBackend làm bộ phát lại, không nhầm với bộ ghi (2026-12-22)
+
+### Kết quả kiểm tra
+- `CHMTouchBackend.h/.m`: chỉ có API phát tọa độ với phase DOWN/UP; tạo `UITouch`/`UIEvent` tổng hợp và gửi vào UIKit/HID. Không có API đăng ký, nhận hoặc lưu chạm vật lý từ digitizer.
+- `TPIOSTapTest.swift`: `TPIOSAutoClickEngine.dispatchTouch` gọi `TPIOSCHMTouchDispatch`; đây là wrapper phát chạm, không phải recorder.
+- `TPIOSCaoXu.swift`: `manualTargetTaps` được lấy từ JavaScript click listener của WebView. Nó chỉ là dữ liệu DOM click có chọn lọc, không thể thay cho chuỗi chạm tay UIKit.
+- Repo có nhiều method-swizzling hook độc lập; chưa có hook `UIApplication.sendEvent` recorder. Thêm hook mới mà chưa có test chứng minh event gốc được chuyển tiếp đúng một lần và synthetic HID bị loại đáng tin cậy là không phù hợp với yêu cầu giữ ổn định Cào xu.
+
+### Quyết định kiến trúc
+- Dùng `CHMTouchBackend` làm **replay sink** tiềm năng cho thao tác DOWN/UP đã ghi, không dùng nó làm nguồn ghi.
+- Tap/hold có thể được đánh giá ở checkpoint sau khi đã có bản ghi vật lý hợp lệ.
+- Swipe chưa hỗ trợ vì backend không có MOVE phase.
+- Không triển khai recorder bằng DOM listener hoặc overlay-only vì không đáp ứng yêu cầu ghi thao tác tay trên Lazada.
+
+### CP-37 outcome
+- STOP trước source implementation do chưa chứng minh được nguồn nhận chạm vật lý độc lập, bộ lọc chạm HID giả và bảo toàn event pipeline.
+- Không sửa source; không thay đổi chức năng Cào xu, menu, WebView, bootstrap, controller hoặc backend.
+- Build/Actions/release/install/device: NOT RUN.
+- Trạng thái: RESEARCHED; Touch Recorder NOT IMPLEMENTED; replay-sink reuse CONDITIONALLY FEASIBLE; runtime NOT TESTED.
+- Điều kiện mở lại: có thiết kế observer cô lập và bằng chứng test vật lý trên iPhone trước khi phát triển replay.
