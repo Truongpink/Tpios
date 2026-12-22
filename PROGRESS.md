@@ -268,3 +268,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - NOT TESTED: post-fix build, dylib artifact, backup release, install/device runtime. No Actions run was triggered by this repair.
 
 - Follow-up cleanup commit: 82ba542ba6c0fc7446ff94cdcd2338b353c479f7 removes the two unused local counters that remained in the Lazada observer after the first repair. This is warning cleanup only; no automation behavior changed.
+
+
+## 2026-12-22 — CP-30: Native hierarchy capture
+
+- Added manual UIKit hierarchy capture as fallback for a screen with no visible WKWebView.
+- Preserved the existing WebKit DOM path and safe refusal for ambiguous WebViews.
+- Native selection uses the largest eligible foreground content window and refuses near-equal competing windows.
+- Snapshot bounded to 180 nodes / 8 levels; avoids text-field and search-bar entered values; redacts email/phone in captured labels.
+- NOT TESTED: compile/build/Actions/install/runtime. Await user-generated native capture JSON before interpreting product cells or implementing product automation.
