@@ -3050,7 +3050,15 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             return item;
           };
           const nodes=selector=>Array.from(document.querySelectorAll(selector)).filter(visible);
-          const missionNodes=nodes('.mission-item-center').filter(e=>cleanText(e.innerText||e.textContent).length>4).slice(0,8);
+          const rendered=e=>{
+            if(!(e instanceof Element))return false;
+            const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+            return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'&&s.opacity!=='0';
+          };
+          const allMissionNodes=Array.from(document.querySelectorAll('.mission-item-center'))
+            .filter(e=>rendered(e)&&cleanText(e.innerText||e.textContent).length>4)
+            .filter(e=>!e.parentElement?.closest('.mission-item-center'));
+          const missionNodes=allMissionNodes.slice(0,40);
           const searchFields=nodes('input[type="search"],input[placeholder],[role="search"] input').slice(0,2)
             .map(e=>({tag:e.tagName.toLowerCase(),placeholder:cleanText(e.getAttribute('placeholder')||e.getAttribute('aria-label')).slice(0,80)}))
             .filter(e=>e.placeholder);
@@ -3096,7 +3104,18 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           else if(productLinks.length>=2) screenType='Danh sách sản phẩm';
           if(screenType==='Chưa nhận diện') return {capture_error:'Không nhận diện chắc chắn loại màn hình Lazada; không ghi DOM đại trà để tránh dữ liệu thừa.'};
           const missionItems=screenType==='Danh sách nhiệm vụ'
-            ? missionNodes.map(e=>({item:describe(e),controls:Array.from(e.querySelectorAll('a,button,[role="button"]')).filter(visible).slice(0,2).map(describe)})) : [];
+            ? missionNodes.map(e=>({
+                item:describe(e),
+                controls:Array.from(e.querySelectorAll('a,button,[role="button"],[tabindex],[onclick]'))
+                  .filter(rendered).slice(0,4).map(control=>{
+                    const detail=describe(control);
+                    const rawHref=control.getAttribute('href')||control.closest('a[href]')?.getAttribute('href')||'';
+                    const href=safeURL(rawHref);
+                    if(href)detail.href=href;
+                    detail.destination_status=href?'href_available_navigation_not_verified':'requires_user_click_observation';
+                    return detail;
+                  })
+              })) : [];
           const productItems=(screenType==='Danh sách sản phẩm'||screenType==='Kết quả tìm kiếm')
             ? productLinks.slice(0,5).map(describe) : [];
           const storeItems=screenType==='Danh sách gian hàng'
@@ -3107,7 +3126,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             screen_type:screenType,
             page_title:cleanText(document.title)
           };
-          if(missionItems.length) payload.mission_items=missionItems;
+          if(missionItems.length) {
+            payload.source_url=safeURL(location.href);
+            payload.mission_count=allMissionNodes.length;
+            payload.mission_items=missionItems;
+            payload.mission_items_truncated=allMissionNodes.length>missionNodes.length;
+          }
           if(productItems.length) payload.product_items=productItems;
           if(storeItems.length) payload.store_items=storeItems;
           if(screenType==='Kết quả tìm kiếm'&&searchFields.length) payload.search_fields=searchFields;
