@@ -3110,7 +3110,39 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           else if(headings.some(e=>e.tagName.toLowerCase()==='h1')&&prices.length>0&&productLinks.length<=1) screenType='Chi tiết sản phẩm';
           else if(searchFields.length>0&&productLinks.length>0) screenType='Kết quả tìm kiếm';
           else if(productLinks.length>=2) screenType='Danh sách sản phẩm';
-          if(screenType==='Chưa nhận diện') return {capture_error:'Không nhận diện chắc chắn loại màn hình Lazada; không ghi DOM đại trà để tránh dữ liệu thừa.'};
+          if(screenType==='Chưa nhận diện') {
+            const topLevel=Array.from(document.body?.children||[]).slice(0,6).map(e=>({
+              tag:e.tagName.toLowerCase(),
+              class:cleanText(typeof e.className==='string'?e.className:'').slice(0,100),
+              id:cleanText(e.id||'').slice(0,60)
+            }));
+            const diagnostic={
+              source_url:safeURL(location.href),
+              page_title:cleanText(document.title).slice(0,120),
+              ready_state:document.readyState,
+              viewport:{width:Math.round(innerWidth),height:Math.round(innerHeight)},
+              counts:{
+                mission_selector:document.querySelectorAll('.mission-item-center').length,
+                mission_rendered:allMissionNodes.length,
+                search_inputs:document.querySelectorAll('input[type="search"],input[placeholder],[role="search"] input').length,
+                search_fields:searchFields.length,
+                store_markers:storeMarkers.length,
+                store_links:storeLinks.length,
+                product_candidates:productLinks.length,
+                headings:headings.length,
+                visible_anchors:nodes('a[href]').length
+              },
+              signals:{
+                shop_path:path.startsWith('/shop/'),
+                store_search:storeSearch,
+                official_store_label:/gian hàng chính hãng/i.test(visiblePageText),
+                follow_label:/theo dõi/i.test(visiblePageText),
+                store_age_label:/cửa hàng\\s+\\d+\\s*năm/i.test(visiblePageText)
+              },
+              top_level:topLevel
+            };
+            return {capture_error:'Không nhận diện chắc chắn loại màn hình Lazada; không ghi DOM đại trà để tránh dữ liệu thừa.',diagnostic};
+          }
           const missionItems=screenType==='Danh sách nhiệm vụ'
             ? missionNodes.map(card=>{
                 const wrapper=card.closest('li.mission-item-wrapper')||(()=>{
@@ -3217,7 +3249,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 return
             }
             if let captureError = payload["capture_error"] as? String {
-                self.appendDOMCaptureError(captureError)
+                let diagnostic = payload["diagnostic"] as? [String: Any]
+                self.appendDOMCaptureError(captureError, details: diagnostic.map { ["diagnostic": $0] } ?? [:])
                 return
             }
             guard let screenType = payload["screen_type"] as? String else {
