@@ -321,3 +321,16 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Verification: source-level exact replacement and post-write retrieval are required; no Swift build, Actions, install or iPhone runtime test was performed.
 - Next evidence: a concise manual capture from the actual product-list and product-detail screens, showing only visible product title, stable product link/identifier (if present), and the actionable card/control relationship. Then implement one verified product visit and return before adding the multi-product loop.
 - Build / Actions / release / install / OTA: NOT RUN. User runs the build workflow manually.
+
+
+## CP-35 — Touch Recorder feasibility (2026-12-22)
+
+- **VERIFIED:** Current main tree at `18c9b0e532491902c4d3909547a9254879bbfd3c`; ECC Shin Universal v1.0 read.
+- **VERIFIED:** TPIOS is an injected dylib initialized inside the host process (`TPIOSBootstrap.m`, `TPIOSEntry.swift`, `ARCHITECTURE.md`).
+- **VERIFIED:** `CHMTouchBackend` supports synthetic DOWN/UP dispatch only; no physical touch recording path exists.
+- **VERIFIED:** `TPIOSCaoXu.swift` records WebView DOM click details (`manualTargetTaps`), not UIKit physical touch sequences.
+- **VERIFIED:** Build workflow compiles all `*.swift` files.
+- **DECISION:** B — CONDITIONAL. An in-process `UIApplication.sendEvent` observer is the appropriate candidate for physical UITouch capture. Must filter overlay events and suppress TPIOS-generated HID events. Object identity is limited to information UIKit directly exposes; WebView DOM targets are not guaranteed.
+- **NOT IMPLEMENTED:** No source changes in CP-35 research checkpoint.
+- **NOT TESTED:** No build, runtime hook, physical recording, export, or replay was run. User retains control of GitHub Actions/build.
+- **NEXT:** Implement minimal explicit Start/Stop recording and one-record export; verify on device before multi-step replay. Current backend lacks MOVE phase, so swipe replay is deferred.
