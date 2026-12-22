@@ -407,3 +407,13 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - IMPLEMENTED: replace the two geometry formatters with simple numeric `width x height` and `x,y` strings; remove two unused local values from the same claim-scan no-claim branch (warning-only cleanup).
 - Workflow YAML files were inspected and left unchanged. Packaging/upload were skipped because Swift compilation failed; backup workflow remains gated on successful build.
 - NOT TESTED: compilation after repair, artifact upload, backup release and device runtime. No workflow was dispatched or rerun by this repair.
+
+
+## 2026-12-22 — CP-32: macOS hosted runner queue delay
+
+- VERIFIED: `.github/workflows/build.yml` uses one standard `macos-latest` job; no workflow-level/job-level concurrency group or matrix fan-out is configured. Workflow YAML was inspected and left unchanged.
+- VERIFIED: run #316 (`50974201846`) was created at `04:41:23Z` and completed cancelled at `04:55:14Z` (13m51s elapsed); its build job was cancelled before normal build steps were exposed. Run #317 (`50976255968`) was still queued at the last API inspection (`04:55:21Z` creation). Earlier #313 completed in 5m52s and #307 in 39s, showing highly variable end-to-end time; run durations include queue and execution, so they are not pure runner-start measurements.
+- VERIFIED externally: GitHub staff stated on Dec 13 that increased macOS usage and capacity peaks are causing longer Mac runner queues and some cancellations; additional Mac capacity was planned for Jan-Feb 2027. GitHub docs also explicitly warn macOS jobs may take longer during high demand. Public status page showed Actions operational on Dec 22; it does not expose per-label capacity.
+- Assessment: strong evidence points to shared GitHub-hosted macOS ARM64 capacity pressure, not TPIOS Swift source or YAML. No account concurrency saturation is demonstrated by the available run sequence; account-wide usage could not be fully inspected.
+- Decision: do not change `macos-latest`, Xcode selection, workflow structure, or source. Keep the compatible standard runner and avoid speculative label switching; `macos-15` is not a guaranteed workaround and could be capacity constrained too.
+- NOT TESTED: live queue resolution of #317 after the last API snapshot. No workflow dispatch/rerun, build, release or install was performed by this investigation.
