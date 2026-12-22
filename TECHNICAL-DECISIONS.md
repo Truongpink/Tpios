@@ -367,3 +367,14 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 **Replay limitation:** Current backend phase enum supports DOWN/UP only. Tap/hold replay can be evaluated after recording verification; swipe replay requires a separate MOVE implementation and validation. No replay code is approved by this decision.
 
 **Status:** Research decision only; implementation and device verification pending.
+
+
+### TD-018 — Không cài global touch-event hook khi chưa chứng minh được cô lập an toàn
+
+- Date: 2026-12-22.
+- Status: ACCEPTED safety constraint for CP-36.
+- Context / VERIFIED evidence: `CHMTouchBackend.m` tạo UIEvent/UITouch tổng hợp và gọi `UIApplication.sendEvent`; `TPIOSController.swift` dùng `TPIOSPassThroughWindow` cho overlay. Một recorder chạm thật trên ứng dụng cần quan sát event pipeline dùng chung.
+- Decision: không cài swizzle/hook `UIApplication.sendEvent` cho Touch Recorder cho đến khi có bằng chứng về event pass-through chính xác một lần, nhận diện event HID tổng hợp đáng tin cậy, tương thích với hook khác và vòng đời bật/tắt không gây side effect.
+- Alternatives rejected: recorder chỉ ghi chạm trên overlay không đáp ứng yêu cầu ghi thao tác trên Lazada; hook toàn cục hiện tại chưa đạt ngưỡng an toàn.
+- Affected files: none. `TPIOSCaoXu.swift`, bootstrap, controller, WebView và touch backend không thay đổi.
+- Verification: source inspection only; no build, runtime or device test.
