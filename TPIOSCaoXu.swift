@@ -1797,8 +1797,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 let signature = payload["signature"] as? String ?? "empty"
                 if status == "none" {
                     self.lastClaimScanSignature = signature
-                    let count = payload["cards"] as? Int ?? 0
-                    let controls = (payload["controls"] as? [String] ?? []).joined(separator: " | ")
                     // Không có nút Nhận là bình thường, không ghi log mỗi vòng quét.
                     self.driveAutomation(in: webView)
                     return
