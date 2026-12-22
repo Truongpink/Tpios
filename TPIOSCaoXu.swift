@@ -3100,7 +3100,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           const storeHeaderEvidence=[
             /gian hàng chính hãng/i.test(visiblePageText)?'official_store_label':null,
             /theo dõi/i.test(visiblePageText)?'follow_label':null,
-            /cửa hàng\s+\d+\s*năm/i.test(visiblePageText)?'store_age_label':null
+            /cửa hàng\\s+\\d+\\s*năm/i.test(visiblePageText)?'store_age_label':null
           ].filter(Boolean);
           const isStorePage=path.startsWith('/shop/')||storeMarkers.length>0||(storeSearch&&storeHeaderEvidence.length>=2);
           let screenType='Chưa nhận diện';
