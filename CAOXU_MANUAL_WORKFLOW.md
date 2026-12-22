@@ -149,3 +149,24 @@ Mỗi record chỉ có một session_id, event_id, captured_at, screen_type và 
 - Verification: source-level exact replacement and post-write retrieval are required; no Swift build, Actions, install or iPhone runtime test was performed.
 - Next evidence: a concise manual capture from the actual product-list and product-detail screens, showing only visible product title, stable product link/identifier (if present), and the actionable card/control relationship. Then implement one verified product visit and return before adding the multi-product loop.
 - Build / Actions / release / install / OTA: NOT RUN. User runs the build workflow manually.
+
+
+## CP-35 — Chuyển hướng sang ghi thao tác chạm (2026-12-22)
+
+### Mục tiêu mới
+Không dùng DOM để đoán nút/sản phẩm. Ghi đúng thao tác ngón tay người dùng thực hiện; chỉ lưu dữ liệu liên quan trực tiếp đến thao tác và đối tượng được chạm nếu UIKit cung cấp. Không ghi DOM, toàn bộ nội dung trang, ảnh màn hình hoặc cây view đầy đủ.
+
+### Bằng chứng mã nguồn
+- TPIOS được khởi tạo như dylib trong tiến trình host app qua `TPIOSBootstrap.m` và `TPIOSEntry.swift`.
+- `CHMTouchBackend` chỉ phát HID DOWN/UP; không có đường đọc sự kiện ngón tay thật.
+- `TPIOSCaoXu.swift` đang nghe click DOM qua `manualTargetTaps`; không tương đương ghi touch UIKit.
+- Có thể nghiên cứu hook `UIApplication.sendEvent` trong tiến trình được inject để thu nhận chuỗi UITouch began/moved/ended. Phải loại touch của overlay TPIOS và touch do HID replay phát ra.
+
+### Dữ liệu tối thiểu dự kiến
+Một bản ghi thao tác gồm thứ tự, loại thao tác (tap/hold/swipe nếu phân loại được), tọa độ chuẩn hóa, thời lượng/khoảng cách thời gian, và mô tả target tối thiểu từ view đang nhận touch (class/accessibility identifier/label hoặc title khi có). Không có target rõ ràng thì chỉ lưu tọa độ và thao tác.
+
+### Giới hạn
+Với nội dung Lazada chạy trong WKWebView, UIKit có thể chỉ trả về lớp view chứa nội dung, không phải nút hoặc sản phẩm DOM cụ thể. Không quay lại DOM để bù thông tin thiếu. Backend replay hiện chỉ có DOWN/UP; swipe replay chưa được hỗ trợ.
+
+### Trạng thái
+CP-35 đã xác minh khả năng kiến trúc ở mức mã nguồn, chưa có recorder code, chưa build và chưa kiểm tra trên iPhone. Bước tiếp theo: triển khai recorder tối thiểu Start/Stop và xuất một bản ghi để người dùng kiểm tra trước khi làm replay.
