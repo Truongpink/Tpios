@@ -398,3 +398,12 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Snapshot is bounded to 180 nodes and depth 8; includes runtime class, frame/visible frame, visibility, alpha, safe UILabel/button/accessibility text, button enabled state, text-field/search placeholders, and scroll geometry. It never reads text-field/search values.
 - Manual button only; no automation, taps, scrolling, navigation, claim, or server upload. Existing 40-record in-memory cap remains.
 - NOT TESTED: Swift compile, Actions, install, and device runtime. Native hierarchy contents and product-card semantics must be confirmed from the next iPhone JSON; class names alone are not treated as product evidence.
+
+
+## 2026-12-22 — CP-31: Repair CP-30 Swift compile failure
+
+- VERIFIED: user-triggered build run #315 (`50973629889`) on CP-30 commit `5d912f0be805c679654b24d093408c4bc5ad7e31` failed in `Compile Swift sources`; Objective-C compile succeeded.
+- Job log identified two fatal errors at `TPIOSCaoXu.swift:2913-2914`: `NSStringFromCGSize` and `NSStringFromCGPoint` are obsolete in Swift and must use `NSCoder.string(for:)` or a compatible representation.
+- IMPLEMENTED: replace the two geometry formatters with simple numeric `width x height` and `x,y` strings; remove two unused local values from the same claim-scan no-claim branch (warning-only cleanup).
+- Workflow YAML files were inspected and left unchanged. Packaging/upload were skipped because Swift compilation failed; backup workflow remains gated on successful build.
+- NOT TESTED: compilation after repair, artifact upload, backup release and device runtime. No workflow was dispatched or rerun by this repair.
