@@ -298,3 +298,12 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Decision: keep the build and backup workflow structure unchanged. The build workflow correctly stops packaging when compilation fails; the backup workflow correctly requires a successful build. Fix the Swift source rather than weakening CI gates.
 - Implementation: commit 71b97a42d45ae080b4e56a72a654e919342e4b65 uses typed scene/window intermediates and NSCoder.string(for:).
 - Consequence: source fix is committed, but build success remains unverified until the user runs the workflow.
+
+
+## TD-030 — Native UIKit manual capture fallback (2026-12-22)
+
+- Evidence: CP-28/29 user JSON showed zero visible WKWebViews and a `LAMainViewController` tree with 326 visible native views on Lazada search.
+- Decision: retain WKWebView capture; add a separate native hierarchy fallback only when the visible WebView candidate set is empty. If WebViews exist but selection is ambiguous, do not fall back to native and risk capturing the wrong layer.
+- Select the largest foreground content window at/below `.normal`; refuse if the next eligible window is within 10% area. This excludes keyboard/alert windows above normal and avoids guessing between similar content windows.
+- Bound tree to 180 nodes and depth 8. Include class/frame/visibility, safe visible labels, placeholders, button enabled state, and scroll geometry. Never read UITextField.text or UISearchBar.text.
+- No inference from private Lazada class names alone; product/store identity requires captured hierarchy/text/geometry evidence.
