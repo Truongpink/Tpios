@@ -468,3 +468,19 @@ The current HID backend supports DOWN/UP only. Tap and hold replay may be possib
 
 ### CP-35 outcome
 Research complete; no source code changed in this checkpoint. The next implementation checkpoint is a minimal recorder with explicit Start/Stop and one-record export, then user device verification. Multi-touch, replay, swipe injection, and DOM target identification remain out of scope until evidence supports them.
+
+
+## CP-36 — Touch Recorder: dừng triển khai vì chưa chứng minh được cách cô lập an toàn
+
+- Ngày: 2026-12-22.
+- Starting main: `33570b2915d52c194702f71fa2d6dc3a2d738d08` (được kiểm tra lại trước phiên này; các file nguồn bên dưới được đọc trực tiếp từ `main`).
+- Phạm vi: đánh giá triển khai Touch Recorder độc lập; ưu tiên tuyệt đối không tác động luồng Cào xu đang ổn định.
+- ECC: đã đọc `ECC-SHIN-UNIVERSAL-COMPLETE/ECC-SHIN-UNIVERSAL-v1.0/ECC-UNIVERSAL-MASTER-INSTRUCTIONS.md`.
+- VERIFIED: `CHMTouchBackend.m` tạo `UIEvent`/`UITouch` tổng hợp và gọi `[application sendEvent:touchEvent]`; backend cũng enqueue/dispatch HID event với sender ID riêng. Đây là đường gửi chạm giả lập hiện hữu, không phải recorder chạm thật.
+- VERIFIED: `TPIOSController.swift` quản lý overlay bằng `TPIOSPassThroughWindow`; loại trừ cửa sổ overlay không đồng nghĩa có thể phân biệt mọi chạm vật lý với chạm HID tổng hợp ở cấp `UIApplication`.
+- Kết luận: để thu chạm thật trên nội dung Lazada, phương án khả thi ở cấp kiến trúc phải quan sát luồng sự kiện UIKit dùng chung (ví dụ `UIApplication.sendEvent`). Chưa có bằng chứng source/runtime đủ để bảo đảm hook này không xung đột hook khác, không ghi nhận nhầm HID tổng hợp, và luôn chuyển tiếp event gốc chính xác một lần. Cài hook chỉ khi Start rồi tháo khi Stop cũng chưa được chứng minh an toàn.
+- Quyết định: **STOP — không thêm recorder, không swizzle/hook `sendEvent`, không sửa bootstrap, backend, controller, WebView hay `TPIOSCaoXu.swift`.** Không thay recorder toàn app bằng recorder chỉ chạm overlay vì cách đó không ghi được thao tác chạm trên Lazada và sẽ sai mục tiêu.
+- Source changes: NONE. Cào xu, claim, observer, DOM, WebView, mission detection và cấu hình được giữ nguyên.
+- Build/Actions/install/device: NOT RUN.
+- Trạng thái: RESEARCHED; IMPLEMENTED = NO; VERIFIED runtime = NO.
+- Điều kiện mở lại: cần một cơ chế quan sát chạm thật có hợp đồng chuyển tiếp event rõ ràng, nhận diện HID tổng hợp đáng tin cậy, kiểm soát vòng đời không xung đột và bằng chứng test độc lập trước khi tích hợp. Nếu không có, giữ nguyên quyết định dừng.
