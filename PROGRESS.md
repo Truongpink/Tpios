@@ -277,3 +277,11 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Native selection uses the largest eligible foreground content window and refuses near-equal competing windows.
 - Snapshot bounded to 180 nodes / 8 levels; avoids text-field and search-bar entered values; redacts email/phone in captured labels.
 - NOT TESTED: compile/build/Actions/install/runtime. Await user-generated native capture JSON before interpreting product cells or implementing product automation.
+
+
+## 2026-12-22 — CP-31: Fix Swift compile errors from run #315
+
+- VERIFIED: Build TPIOS dylib run #315 / ID `50973629889`, job `157364770291`, failed only in Swift compile. Fatal diagnostics: `NSStringFromCGSize` and `NSStringFromCGPoint` unavailable in current Swift; Objective-C compile succeeded.
+- IMPLEMENTED: changed scroll content size/offset serialization to numeric strings; removed two unused local variables reported as warnings.
+- Audited `.github/workflows/build.yml` and `.github/workflows/backup-release.yml`; no workflow configuration defect found, so both remain unchanged.
+- NOT TESTED: post-fix compile/build, artifact, backup release, install or iPhone runtime. No Actions run was started by this repair.
