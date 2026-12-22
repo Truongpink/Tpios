@@ -3101,8 +3101,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             ? productLinks.slice(0,5).map(describe) : [];
           const storeItems=screenType==='Danh sách gian hàng'
             ? storeLinks.slice(0,5).map(describe) : [];
-          const detailFields=screenType==='Chi tiết sản phẩm'
-            ? [...headings.slice(0,1),...prices].slice(0,5).map(describe) : [];
           const detailActions=screenType==='Chi tiết sản phẩm'
             ? nodes('button,[role="button"],a').filter(e=>/mua ngay|thêm vào giỏ|nhận xu|follow|theo dõi/i.test(cleanText(e.innerText||e.getAttribute('aria-label')))).slice(0,4).map(describe) : [];
           const payload={
