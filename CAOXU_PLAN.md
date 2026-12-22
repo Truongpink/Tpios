@@ -388,3 +388,13 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Workflow audit: build.yml correctly compiles Objective-C then Swift, packages and uploads the dylib only after successful compilation. backup-release.yml intentionally refuses to create a backup release without a successful build for the current or parent commit. No workflow YAML changes were necessary; the immediate failure was Swift source compilation.
 - Build run #308 (ID 50929623751) was cancelled; run #309 failed on Swift compile. No workflow was rerun or dispatched by this repair.
 - NOT TESTED: compilation after the fix, artifact upload, backup-release workflow, install and iPhone runtime. User must run the build workflow manually.
+
+
+## 2026-12-22 — CP-30: Manual native UI hierarchy capture
+
+- Starting source blob: `2a03dfcb5d2992a1fa7e30660cddd76c7c18164a` (CP-29 HEAD recorded in prior checkpoint).
+- Implemented a native UIKit hierarchy snapshot fallback when manual capture finds no visible WKWebView. Existing WKWebView DOM capture remains unchanged; ambiguous WKWebView candidates still fail safely.
+- Native capture chooses the largest foreground content window at or below `.normal`; if another eligible window is within 10% of its area, capture is refused as ambiguous.
+- Snapshot is bounded to 180 nodes and depth 8; includes runtime class, frame/visible frame, visibility, alpha, safe UILabel/button/accessibility text, button enabled state, text-field/search placeholders, and scroll geometry. It never reads text-field/search values.
+- Manual button only; no automation, taps, scrolling, navigation, claim, or server upload. Existing 40-record in-memory cap remains.
+- NOT TESTED: Swift compile, Actions, install, and device runtime. Native hierarchy contents and product-card semantics must be confirmed from the next iPhone JSON; class names alone are not treated as product evidence.
