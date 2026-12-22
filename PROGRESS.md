@@ -334,3 +334,13 @@ Never infer build success from a successful source commit. Never infer runtime s
 - **NOT IMPLEMENTED:** No source changes in CP-35 research checkpoint.
 - **NOT TESTED:** No build, runtime hook, physical recording, export, or replay was run. User retains control of GitHub Actions/build.
 - **NEXT:** Implement minimal explicit Start/Stop recording and one-record export; verify on device before multi-step replay. Current backend lacks MOVE phase, so swipe replay is deferred.
+
+
+## 2026-12-22 — CP-36: Touch Recorder safety gate
+
+- Đã đọc ECC Shin Universal v1.0 và kiểm tra source hiện tại trên `main`.
+- VERIFIED: backend chạm giả lập tạo `UITouch`/`UIEvent`, gọi `UIApplication.sendEvent`, sau đó enqueue/dispatch HID; overlay nằm trong `TPIOSPassThroughWindow`.
+- Phân tích rủi ro: recorder chạm thật trên app cần quan sát event pipeline dùng chung. Chưa chứng minh được cách hook không ảnh hưởng đường event của Cào xu hoặc không nhận nhầm event tổng hợp.
+- Quyết định theo yêu cầu bảo vệ chức năng ổn định: dừng trước khi sửa source. Không thêm hook/swizzle, không thay đổi bất kỳ file code nào.
+- Source implementation: NONE. Build/Actions/device: NOT RUN.
+- Status: RESEARCHED / BLOCKED FOR SAFE IMPLEMENTATION; NOT IMPLEMENTED; NOT RUNTIME VERIFIED.
