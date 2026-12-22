@@ -3126,6 +3126,23 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               mission_cards:allMissionNodes.length
             }
           };
+          const missionCandidates=missionNodes.slice(0,40).map(card=>{
+            const wrapper=card.closest('li.mission-item-wrapper')||card.parentElement;
+            const controls=Array.from((wrapper||card).querySelectorAll('a[href],button,[role="button"],[tabindex],[onclick]'))
+              .filter(rendered).slice(0,4).map(control=>({
+                tag:control.tagName.toLowerCase(),
+                text:cleanText(control.innerText||control.textContent||control.getAttribute('aria-label')).slice(0,100),
+                path:selectorPath(control),
+                href:control.tagName.toLowerCase()==='a'?safeURL(control.href):'',
+                onclick_present:control.hasAttribute('onclick')
+              }));
+            return {
+              title:cleanText(card.innerText||card.textContent).slice(0,180),
+              path:selectorPath(card),
+              wrapper_path:wrapper?selectorPath(wrapper):null,
+              controls
+            };
+          });
           const interactiveElements=nodes('a[href],button,[role="button"],[role="link"],[tabindex],[onclick],input,select,textarea')
             .slice(0,60).map(e=>{
               const item=describe(e);
@@ -3222,6 +3239,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             source_url:safeURL(location.href),
             ready_state:document.readyState,
             structure_summary:structureSummary,
+            mission_candidates:missionCandidates,
             interactive_elements:interactiveElements
           };
           if(missionItems.length) {
