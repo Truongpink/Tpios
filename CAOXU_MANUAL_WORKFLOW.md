@@ -234,3 +234,10 @@ CP-43 status: source-level change committed; Swift build, Actions, install và i
 5. Nếu vẫn chưa nhận diện, gửi JSON lỗi và URL hiển thị trên thanh địa chỉ/trạng thái chia sẻ (nếu có); không nới điều kiện bằng suy đoán.
 
 CP-44 status: source-level change committed; Swift build, Actions, install và iPhone runtime chưa kiểm tra.
+
+
+## CP-45 — Build failure do Swift string escaping
+
+- Run #324 failed at Compile Swift sources, TPIOSCaoXu.swift:3103. Regex JavaScript `/cửa hàng\s+\d+\s*năm/i` was embedded in a Swift multiline string without escaping backslashes for Swift.
+- Fix: double the backslashes in Swift source so JavaScript receives the intended regex escapes. Do not change store-recognition behavior.
+- The workflow was not rerun by the assistant. User runs Actions to verify.
