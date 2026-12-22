@@ -356,3 +356,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Quyết định: dừng trước khi sửa source; không thay đổi backend, bootstrap, controller, WebView, Cào xu hoặc menu.
 - Source changes: NONE. Build/Actions/release/install/device: NOT RUN.
 - Trạng thái: RESEARCHED; Touch Recorder NOT IMPLEMENTED; replay reuse CONDITIONAL; runtime NOT TESTED.
+
+
+## 2026-12-22 — CP-39 DOM recorder simplification
+
+- VERIFIED: giao diện cũ dùng `UISegmentedControl` với 5 loại màn hình; JavaScript dump thêm heading/action/content tổng quát không giới hạn đúng theo nhiệm vụ.
+- IMPLEMENTED: thay bộ chọn 5 loại bằng một nhãn và một nút ghi DOM; tự phân loại màn hình; chỉ xuất dữ liệu theo nhóm tương ứng và giới hạn số phần tử. Không nhận diện chắc chắn thì ghi lỗi ngắn, không dump đại trà.
+- Native fallback giảm từ 32 xuống tối đa 10 phần tử. Không đọc giá trị input/search; giữ URL đã làm sạch và che email/điện thoại.
+- Source commits: `1b0fb39fa0807b0e90427ebc8f52924b0d589d08`, `c87f10b0c4b220cd1182dd6c4cf8e4a43eaeeebd`.
+- Touch Backend và automation handlers không đổi. Swift build, GitHub Actions, cài đặt và kiểm tra Lazada thực tế: NOT TESTED.
