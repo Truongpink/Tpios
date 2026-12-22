@@ -199,3 +199,5 @@ CP-35 đã xác minh khả năng kiến trúc ở mức mã nguồn, chưa có r
 - Payload bỏ mảng rỗng và chỉ dùng các nhóm: `screen_type`, `page_title`, `mission_items`, `product_items`, `store_items`, `search_fields`, `detail_actions`. Native output không xuất cây UIKit hoặc danh sách element thô.
 - Giới hạn 5 store/product items giữ nguyên; native traversal/output caps không tăng. Touch backend, HID, scroll, navigation, mission automation và claim flow không đổi.
 - Build/Actions/iPhone runtime chưa được chạy; cần user tự build và ghi lại DOM mới để xác nhận phân loại trên thiết bị.
+
+- Follow-up source commit `f486b061ececdd774f32797169e75376c90f2866`: fixed a malformed leftover fragment in the store-page classification condition; the final source was fetched again and checked for the exact clean condition.
