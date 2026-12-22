@@ -250,3 +250,25 @@ Nếu bấm “Ghi DOM nhiệm vụ này” và nhận lỗi “Không nhận di
 Diagnostic giới hạn gồm URL origin+path (không query/hash), tiêu đề trang đã giới hạn, readyState, kích thước viewport, số lượng selector mission/search/store/product/heading/link, tín hiệu gian hàng dạng true/false và tối đa 6 phần tử con cấp cao nhất với tag/class/id đã giới hạn. Không thu thập body text/HTML, giá trị input hoặc từ khóa tìm kiếm, cookie, storage hay dữ liệu cá nhân.
 
 Nếu vẫn hiện capture_error, sao chép JSON và gửi lại. Không cần tự click nhiệm vụ hoặc thay đổi màn hình để “thử” selector. Diagnostic chỉ giúp xác định classifier nào không khớp; nó không tự khẳng định màn hình đã được nhận diện.
+
+## CP-47 — Ghi cấu trúc WebView theo tab và truy vết nhiệm vụ
+
+### Cách dùng
+1. Mở đúng tab Lazada cần khảo sát.
+2. Bật **Ghi DOM thủ công**.
+3. Bấm **Ghi DOM nhiệm vụ này** để lấy snapshot tab hiện tại. Không cần classifier nhận diện loại trang trước.
+4. Sao chép JSON. Mở trang tiếp theo bằng thao tác tay, chờ trang ổn định rồi capture thêm một event.
+5. Gửi các event theo thứ tự để đối chiếu nhiệm vụ → wrapper → control → href/đường dẫn quan sát được.
+
+### Payload CP-47
+- `screen_type`: tên loại trang nếu classifier cũ nhận diện được; nếu không là `Tab Web (chưa phân loại)`.
+- `structure_summary`: document root, tối đa 12 body children và số lượng node/anchor/button/form/mission.
+- `interactive_elements`: tối đa 60 thành phần tương tác hiển thị, gồm tag/attrs/path/text đã giới hạn, href sạch, mission context (nếu có) và interaction evidence.
+- `mission_candidates`: tối đa 40 thẻ nhiệm vụ; mỗi thẻ có title/path/wrapper path và tối đa 4 controls với href và onclick evidence.
+- `source_url` chỉ gồm origin + path; không có query/hash.
+
+### Giới hạn và bảo vệ dữ liệu
+Không đọc input.value, search query đang nhập, password, cookie, localStorage/sessionStorage, token/auth; data-* có tên nhạy cảm bị loại. Không dump toàn bộ HTML hoặc body text. Số lượng phần tử và độ dài text/path bị giới hạn. Snapshot không click, không claim, không scroll, không điều hướng.
+
+### Giới hạn truy vết
+Một href là bằng chứng có URL, không chứng minh trang đích đã mở. `onclick_present` chỉ chứng minh có thuộc tính onclick; không phát hiện mọi listener được gắn bằng addEventListener hoặc delegated event. CP-47 chưa có before/after diff tự động hoặc MutationObserver. Muốn xác minh đích và trạng thái hoàn thành, cần hai snapshot theo trình tự thao tác tay hoặc bằng chứng runtime bổ sung; không suy đoán route từ nhãn nút.
