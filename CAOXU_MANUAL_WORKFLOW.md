@@ -241,3 +241,12 @@ CP-44 status: source-level change committed; Swift build, Actions, install và i
 - Run #324 failed at Compile Swift sources, TPIOSCaoXu.swift:3103. Regex JavaScript `/cửa hàng\s+\d+\s*năm/i` was embedded in a Swift multiline string without escaping backslashes for Swift.
 - Fix: double the backslashes in Swift source so JavaScript receives the intended regex escapes. Do not change store-recognition behavior.
 - The workflow was not rerun by the assistant. User runs Actions to verify.
+
+
+## CP-46 — Thu thập diagnostic khi màn hình chưa phân loại
+
+Nếu bấm “Ghi DOM nhiệm vụ này” và nhận lỗi “Không nhận diện chắc chắn loại màn hình Lazada”, bản mới sẽ kèm object `diagnostic` trong event lỗi. Chỉ gửi JSON sau khi kiểm tra không có dữ liệu riêng tư.
+
+Diagnostic giới hạn gồm URL origin+path (không query/hash), tiêu đề trang đã giới hạn, readyState, kích thước viewport, số lượng selector mission/search/store/product/heading/link, tín hiệu gian hàng dạng true/false và tối đa 6 phần tử con cấp cao nhất với tag/class/id đã giới hạn. Không thu thập body text/HTML, giá trị input hoặc từ khóa tìm kiếm, cookie, storage hay dữ liệu cá nhân.
+
+Nếu vẫn hiện capture_error, sao chép JSON và gửi lại. Không cần tự click nhiệm vụ hoặc thay đổi màn hình để “thử” selector. Diagnostic chỉ giúp xác định classifier nào không khớp; nó không tự khẳng định màn hình đã được nhận diện.
