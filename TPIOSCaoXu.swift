@@ -2984,7 +2984,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 ($0["text"] as? String) == "SearchResult_HeaderBar_Button_Back"
             }
             let brandHeader = elements.contains {
-                ($0["class"] as? String) == "LALazmallHeaderView" &&
+                (($0["class"] as? String) == "LALazmallHeaderView" ||
+                 ($0["container_class"] as? String) == "LALazmallHeaderView") &&
                 ($0["text"] as? String) == "Thương Hiệu"
             }
             let nativeScreenType: String
@@ -3106,14 +3107,13 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             ? nodes('button,[role="button"],a').filter(e=>/mua ngay|thêm vào giỏ|nhận xu|follow|theo dõi/i.test(cleanText(e.innerText||e.getAttribute('aria-label')))).slice(0,4).map(describe) : [];
           const payload={
             screen_type:screenType,
-            page_title:cleanText(document.title),
-            mission_items:missionItems,
-            product_items:productItems,
-            store_items:storeItems,
-            search_fields:screenType==='Kết quả tìm kiếm'?searchFields:[],
-            detail_actions:detailActions
+            page_title:cleanText(document.title)
           };
-          if(screenType==='Chi tiết sản phẩm') payload.product_detail=detailFields;
+          if(missionItems.length) payload.mission_items=missionItems;
+          if(productItems.length) payload.product_items=productItems;
+          if(storeItems.length) payload.store_items=storeItems;
+          if(screenType==='Kết quả tìm kiếm'&&searchFields.length) payload.search_fields=searchFields;
+          if(detailActions.length) payload.detail_actions=detailActions;
           return payload;
         })();
         """
