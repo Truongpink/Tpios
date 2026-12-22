@@ -3043,7 +3043,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             headings,missions,products,content,actions
           };
         })();
-        """.replacingOccurrences(of: "__SCREEN_TYPE__", with: String(data: try! JSONSerialization.data(withJSONObject: eventLabel), encoding: .utf8)!)
+        """.replacingOccurrences(of: "__SCREEN_TYPE__", with: "'\(eventLabel)'")
 
         webView.evaluateJavaScript(script) { [weak self] result, error in
             guard let self, self.domCaptureModeEnabled else { return }
