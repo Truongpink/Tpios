@@ -386,3 +386,18 @@ Add a minimal Start/Stop recorder and export exactly one touch record. Verify wi
 - Build / Actions / install / device: NOT RUN.
 - Status: RESEARCHED; implementation BLOCKED by safety gate; runtime NOT TESTED.
 - Reopen only with a demonstrably isolated event-observation design and evidence that original events are forwarded exactly once and synthetic HID events are excluded.
+
+
+## 2026-12-22 — CP-37: Reuse CHMTouchBackend as replay sink; recorder input remains blocked
+
+- ECC Shin Universal v1.0 re-read from `main` before review.
+- VERIFIED: `CHMTouchBackend.h` exposes only `dispatchPoint:phase:error:` and the phase enum contains DOWN/UP. `CHMTouchBackend.m` creates a synthetic `UITouch`/`UIEvent`, calls `UIApplication.sendEvent`, then dispatches the HID parent event. It is an output/dispatch backend, not a physical-touch input recorder.
+- VERIFIED: `TPIOSAutoClickEngine.dispatchTouch(at:down:)` is a thin wrapper around `TPIOSCHMTouchDispatch`; it sends DOWN/UP and does not capture finger input.
+- VERIFIED: `TPIOSCaoXu.swift`'s `manualTargetTaps` comes from a WebView JavaScript `document` click listener. It can describe selected DOM click targets, but it is not a UIKit physical-touch sequence and does not provide the required native touch lifecycle/normalized screen coordinates.
+- VERIFIED: the repository already contains several independent method-swizzling hooks (including location, network, presentation, cart and ad paths). No existing `UIApplication.sendEvent` recorder was found in repository search. Adding a new global event hook without runtime proof would create a shared event-pipeline regression risk.
+- ARCHITECTURE DECISION: `CHMTouchBackend` is suitable as a possible replay sink for recorded DOWN/UP actions, but it cannot provide the recorder's input. Swipe replay remains unsupported because the backend has no MOVE phase. The source does not currently provide a proven safe way to observe physical Lazada touches while excluding synthetic HID events and forwarding every original event exactly once.
+- SAFETY DECISION: STOP before source-code changes. Do not add a global hook/swizzle, do not alter `CHMTouchBackend`, bootstrap, controller, WebView, Cào xu state machine or menu. Do not substitute DOM click logging or overlay-only recording and claim it records physical Lazada touches.
+- Source changes: NONE. Stable Cào xu paths remain untouched.
+- Build / GitHub Actions / release / install / device test: NOT RUN.
+- Status: RESEARCHED; recorder IMPLEMENTATION BLOCKED; replay-sink reuse CONDITIONALLY FEASIBLE; runtime NOT TESTED.
+- Reopen only after an isolated physical-touch observation mechanism is demonstrated to filter generated HID events and preserve original event delivery exactly once. Then implement Start/Stop + one-record export and verify on iPhone before replay.
