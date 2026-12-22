@@ -337,3 +337,5 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Privacy: text field/search bar values and Web input values are not read; URLs are sanitized; email/phone patterns are redacted.
 - Automation handlers, navigation, tap/scroll and claim behavior were not modified.
 - NOT TESTED: compile/build/Actions/install/device runtime. User runs the workflow manually; do not dispatch/rerun Actions.
+
+- Follow-up source commit: 9ad8ec15d1675bdc0cb5ea88e8076e944351113a. Native extraction now ignores generic/root-only labels, emits text only when associated with a meaningful custom UI class, and caps traversal at 240 visited views as well as 32 output records.
