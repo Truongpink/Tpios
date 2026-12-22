@@ -2856,15 +2856,15 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
     private func domCaptureSafeText(_ raw: String?, limit: Int = 180) -> String? {
         guard let raw else { return nil }
-        let compact = raw.replacingOccurrences(of: #"\\s+"#, with: " ", options: .regularExpression)
+        let compact = raw.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
         guard !compact.isEmpty else { return nil }
         let emailSafe = compact.replacingOccurrences(
-            of: #"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}"#,
+            of: #"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}"#,
             with: "[email]", options: .regularExpression
         )
         let phoneSafe = emailSafe.replacingOccurrences(
-            of: #"(?:\\+?\\d[\\d .()-]{7,}\\d)"#,
+            of: #"(?:\+?\d[\d .()-]{7,}\d)"#,
             with: "[phone]", options: .regularExpression
         )
         return String(phoneSafe.prefix(limit))
