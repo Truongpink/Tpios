@@ -3110,39 +3110,41 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           else if(headings.some(e=>e.tagName.toLowerCase()==='h1')&&prices.length>0&&productLinks.length<=1) screenType='Chi tiết sản phẩm';
           else if(searchFields.length>0&&productLinks.length>0) screenType='Kết quả tìm kiếm';
           else if(productLinks.length>=2) screenType='Danh sách sản phẩm';
-          if(screenType==='Chưa nhận diện') {
-            const topLevel=Array.from(document.body?.children||[]).slice(0,6).map(e=>({
+          const structureSummary={
+            document_root:document.documentElement?.tagName?.toLowerCase()||null,
+            body_children:Array.from(document.body?.children||[]).slice(0,12).map(e=>({
               tag:e.tagName.toLowerCase(),
-              class:cleanText(typeof e.className==='string'?e.className:'').slice(0,100),
-              id:cleanText(e.id||'').slice(0,60)
-            }));
-            const diagnostic={
-              source_url:safeURL(location.href),
-              page_title:cleanText(document.title).slice(0,120),
-              ready_state:document.readyState,
-              viewport:{width:Math.round(innerWidth),height:Math.round(innerHeight)},
-              counts:{
-                mission_selector:document.querySelectorAll('.mission-item-center').length,
-                mission_rendered:allMissionNodes.length,
-                search_inputs:document.querySelectorAll('input[type="search"],input[placeholder],[role="search"] input').length,
-                search_fields:searchFields.length,
-                store_markers:storeMarkers.length,
-                store_links:storeLinks.length,
-                product_candidates:productLinks.length,
-                headings:headings.length,
-                visible_anchors:nodes('a[href]').length
-              },
-              signals:{
-                shop_path:path.startsWith('/shop/'),
-                store_search:storeSearch,
-                official_store_label:/gian hàng chính hãng/i.test(visiblePageText),
-                follow_label:/theo dõi/i.test(visiblePageText),
-                store_age_label:/cửa hàng\\s+\\d+\\s*năm/i.test(visiblePageText)
-              },
-              top_level:topLevel
-            };
-            return {capture_error:'Không nhận diện chắc chắn loại màn hình Lazada; không ghi DOM đại trà để tránh dữ liệu thừa.',diagnostic};
-          }
+              id:cleanText(e.id||'').slice(0,60),
+              class:cleanText(typeof e.className==='string'?e.className:'').slice(0,100)
+            })),
+            counts:{
+              elements:document.getElementsByTagName('*').length,
+              visible_elements:nodes('body *').length,
+              anchors:nodes('a[href]').length,
+              buttons:nodes('button,[role="button"]').length,
+              form_controls:document.querySelectorAll('input,select,textarea').length,
+              mission_cards:allMissionNodes.length
+            }
+          };
+          const interactiveElements=nodes('a[href],button,[role="button"],[role="link"],[tabindex],[onclick],input,select,textarea')
+            .slice(0,60).map(e=>{
+              const item=describe(e);
+              const parentMission=e.closest('.mission-item-center');
+              if(parentMission)item.mission_context=cleanText(parentMission.innerText||parentMission.textContent).slice(0,140);
+              const safeData={};
+              Array.from(e.attributes).filter(a=>a.name.startsWith('data-')&&!/(token|auth|session|user|phone|email|password)/i.test(a.name)).slice(0,6)
+                .forEach(a=>safeData[a.name]=cleanText(a.value).slice(0,80));
+              if(Object.keys(safeData).length)item.data_attributes=safeData;
+              item.interaction_evidence={
+                tag:e.tagName.toLowerCase(),
+                role:e.getAttribute('role')||null,
+                tabindex:e.getAttribute('tabindex'),
+                onclick_present:e.hasAttribute('onclick'),
+                href_present:e.tagName.toLowerCase()==='a'&&!!e.getAttribute('href')
+              };
+              return item;
+            });
+          if(screenType==='Chưa nhận diện') screenType='Tab Web (chưa phân loại)';
           const missionItems=screenType==='Danh sách nhiệm vụ'
             ? missionNodes.map(card=>{
                 const wrapper=card.closest('li.mission-item-wrapper')||(()=>{
@@ -3216,7 +3218,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             ? nodes('button,[role="button"],a').filter(e=>/mua ngay|thêm vào giỏ|nhận xu|follow|theo dõi/i.test(cleanText(e.innerText||e.getAttribute('aria-label')))).slice(0,4).map(describe) : [];
           const payload={
             screen_type:screenType,
-            page_title:cleanText(document.title)
+            page_title:cleanText(document.title),
+            source_url:safeURL(location.href),
+            ready_state:document.readyState,
+            structure_summary:structureSummary,
+            interactive_elements:interactiveElements
           };
           if(missionItems.length) {
             payload.source_url=safeURL(location.href);
