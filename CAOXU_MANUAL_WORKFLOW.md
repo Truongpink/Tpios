@@ -134,3 +134,5 @@ DOM capture được giới hạn theo màn hình người dùng chọn. Native 
 Mỗi record chỉ có một session_id, event_id, captured_at, screen_type và payload liên quan. Capture error chỉ ghi lý do ngắn. Không đọc nội dung đang nhập trong text field/search bar hoặc input.value; URL bỏ query/hash; email/điện thoại được che. Không thay đổi hành vi tự động hóa. Build và runtime chưa được kiểm tra.
 
 - Follow-up source commit: 9ad8ec15d1675bdc0cb5ea88e8076e944351113a. Native extraction now ignores generic/root-only labels, emits text only when associated with a meaningful custom UI class, and caps traversal at 240 visited views as well as 32 output records.
+
+- Follow-up source commit: 649f31c0c3e7a14bab70063fe6eba8310df899c2. The selected screen label is inserted as a fixed internal string, avoiding an unnecessary JSON serialization path.
