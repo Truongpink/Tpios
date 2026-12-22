@@ -335,3 +335,5 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Privacy: do not read typed text or search query values; sanitize URLs and redact email/phone patterns.
 - Automation state machine and task behavior are outside this change and remain untouched.
 - Source commit: 09d793c1c967c28080bb377480eee6f5008bfc61. Build/runtime NOT TESTED.
+
+- Follow-up source commit: 9ad8ec15d1675bdc0cb5ea88e8076e944351113a. Native extraction now ignores generic/root-only labels, emits text only when associated with a meaningful custom UI class, and caps traversal at 240 visited views as well as 32 output records.
