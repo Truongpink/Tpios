@@ -352,3 +352,18 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Verification: source-level exact replacement and post-write retrieval are required; no Swift build, Actions, install or iPhone runtime test was performed.
 - Next evidence: a concise manual capture from the actual product-list and product-detail screens, showing only visible product title, stable product link/identifier (if present), and the actionable card/control relationship. Then implement one verified product visit and return before adding the multi-product loop.
 - Build / Actions / release / install / OTA: NOT RUN. User runs the build workflow manually.
+
+
+## CP-35 — Physical touch recording architecture (2026-12-22)
+
+**Decision:** Prefer an in-process UIKit event observer over DOM click instrumentation for recording real finger actions.
+
+**Evidence:** TPIOS is an injected dylib initialized in the host application process. `CHMTouchBackend.m` constructs and dispatches synthetic HID events through `UIApplication.sendEvent`, but only for DOWN/UP dispatch. No current code observes physical `UITouch` sequences. `TPIOSCaoXu.swift` listens to DOM clicks and captures DOM metadata; it is not a physical touch recorder.
+
+**Candidate implementation:** Observe `UIApplication.sendEvent` in the injected process and capture only the active touch lifecycle. Exclude TPIOS overlay windows and internally generated HID events. Persist normalized coordinates, gesture type, duration/interval, and only directly available target metadata. Never traverse full view hierarchies or inspect DOM.
+
+**Identity limitation:** UIKit view metadata may identify a WebView container rather than a Lazada control. In that case, keep the record coordinate-based and do not infer a target label.
+
+**Replay limitation:** Current backend phase enum supports DOWN/UP only. Tap/hold replay can be evaluated after recording verification; swipe replay requires a separate MOVE implementation and validation. No replay code is approved by this decision.
+
+**Status:** Research decision only; implementation and device verification pending.
