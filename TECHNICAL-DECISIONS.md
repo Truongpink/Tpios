@@ -325,3 +325,13 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Decision: treat runner allocation as hosted infrastructure/capacity, not a source-code or YAML defect. Keep `macos-latest` and Xcode 26.6 selection unchanged; changing to `macos-15` is not guaranteed to bypass shared capacity constraints.
 - Public status page can remain green while a specific macOS runner pool is short; it does not report capacity by label.
 - No workflow/source changes and no dispatch/rerun performed.
+
+
+## TD-033 — Minimal manual DOM capture payload (2026-12-22)
+
+- Decision: capture only actionable text evidence, not a UIKit view tree. Native output is a flat, deduplicated list capped at 32 records; each record contains kind/text and only useful custom class context, plus enabled state for buttons.
+- Decision: WebKit output is screen-type-specific and bounded. Remove discovery dumps, window summaries, geometry, nested descendants, standalone image inventories, broad counts and search input values.
+- Preserve event_id/session_id/captured_at/screen_type; keep one session_id per record. Capture failures report a concise reason without attaching diagnostics.
+- Privacy: do not read typed text or search query values; sanitize URLs and redact email/phone patterns.
+- Automation state machine and task behavior are outside this change and remain untouched.
+- Source commit: 09d793c1c967c28080bb377480eee6f5008bfc61. Build/runtime NOT TESTED.
