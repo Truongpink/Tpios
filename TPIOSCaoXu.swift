@@ -2854,6 +2854,94 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         layoutIfNeeded()
     }
 
+    private func domCaptureSafeText(_ raw: String?, limit: Int = 180) -> String? {
+        guard let raw else { return nil }
+        let compact = raw.replacingOccurrences(of: #"\\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !compact.isEmpty else { return nil }
+        let emailSafe = compact.replacingOccurrences(
+            of: #"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}"#,
+            with: "[email]", options: .regularExpression
+        )
+        let phoneSafe = emailSafe.replacingOccurrences(
+            of: #"(?:\\+?\\d[\\d .()-]{7,}\\d)"#,
+            with: "[phone]", options: .regularExpression
+        )
+        return String(phoneSafe.prefix(limit))
+    }
+
+    private func domCaptureNativeHierarchy(in root: UIView) -> [String: Any] {
+        var capturedCount = 0
+        let maximumNodes = 180
+
+        func describe(_ view: UIView, depth: Int) -> [String: Any] {
+            capturedCount += 1
+            let frame = view.convert(view.bounds, to: root)
+            let clipped = frame.intersection(root.bounds)
+            var item: [String: Any] = [
+                "class": NSStringFromClass(type(of: view)),
+                "frame": NSCoder.string(for: frame),
+                "visible_frame": NSCoder.string(for: clipped),
+                "hidden": view.isHidden,
+                "alpha": Double(view.alpha),
+                "depth": depth
+            ]
+
+            if let label = view as? UILabel,
+               let text = domCaptureSafeText(label.text) {
+                item["text"] = text
+            }
+            if let button = view as? UIButton {
+                if let title = domCaptureSafeText(button.currentTitle) { item["title"] = title }
+                if let label = domCaptureSafeText(button.accessibilityLabel) { item["accessibility_label"] = label }
+                item["enabled"] = button.isEnabled
+            } else if !(view is UITextField), !(view is UISearchBar),
+                      let label = domCaptureSafeText(view.accessibilityLabel) {
+                item["accessibility_label"] = label
+            }
+
+            if let field = view as? UITextField {
+                item["control_type"] = "text_field"
+                if let placeholder = domCaptureSafeText(field.placeholder) { item["placeholder"] = placeholder }
+                // Deliberately never read UITextField.text or secure-entry content.
+            } else if let search = view as? UISearchBar {
+                item["control_type"] = "search_bar"
+                if let placeholder = domCaptureSafeText(search.placeholder) { item["placeholder"] = placeholder }
+                // Deliberately never read search.text.
+            } else if let scroll = view as? UIScrollView {
+                item["control_type"] = "scroll_view"
+                item["content_size"] = NSCoder.string(for: scroll.contentSize)
+                item["content_offset"] = NSCoder.string(for: scroll.contentOffset)
+            } else if view is UIButton {
+                item["control_type"] = "button"
+            }
+
+            if depth < 8 && capturedCount < maximumNodes {
+                var children: [[String: Any]] = []
+                for child in view.subviews where domCaptureIsEffectivelyVisible(child) {
+                    if capturedCount >= maximumNodes { break }
+                    children.append(describe(child, depth: depth + 1))
+                }
+                if !children.isEmpty { item["children"] = children }
+            }
+            return item
+        }
+
+        let tree = describe(root, depth: 0)
+        return [
+            "root_class": NSStringFromClass(type(of: root)),
+            "node_count": capturedCount,
+            "node_limit": maximumNodes,
+            "max_depth": 8,
+            "hierarchy": tree
+        ]
+    }
+
+    private func domCaptureNativeScreenType() -> String {
+        let labels = ["Danh sách nhiệm vụ", "Danh sách sản phẩm", "Chi tiết sản phẩm", "Kết quả tìm kiếm", "Gian hàng"]
+        return labels[max(0, min(labels.count - 1, domTypeControl.selectedSegmentIndex))]
+    }
+
     @objc private func captureDOMTapped() {
         guard domCaptureModeEnabled else { return }
         let roots = domCaptureRoots()
@@ -2928,10 +3016,48 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         ]
 
         guard let webView = selected else {
-            let message = candidates.isEmpty
-                ? "Không có WKWebView hiển thị trong các cửa sổ foreground; màn hình có thể là native hoặc dùng cơ chế hiển thị khác"
-                : "Có WKWebView nhưng không xác định được một WebView nội dung chính duy nhất; không tự chọn để tránh lấy nhầm"
-            appendDOMCaptureError(message, details: ["discovery": discovery])
+            if candidates.isEmpty {
+                let nativeRoots = roots.filter { $0.window.windowLevel <= .normal }
+                let rankedRoots = nativeRoots.sorted {
+                    ($0.window.bounds.width * $0.window.bounds.height) >
+                    ($1.window.bounds.width * $1.window.bounds.height)
+                }
+                guard let nativeRoot = rankedRoots.first else {
+                    appendDOMCaptureError("Không có cửa sổ native phù hợp để ghi nhận", details: ["discovery": discovery])
+                    return
+                }
+                let rootArea = nativeRoot.window.bounds.width * nativeRoot.window.bounds.height
+                let nextArea = rankedRoots.dropFirst().first.map {
+                    $0.window.bounds.width * $0.window.bounds.height
+                } ?? 0
+                guard rootArea > 1, nextArea == 0 || rootArea >= nextArea * 1.1 else {
+                    appendDOMCaptureError("Có nhiều cửa sổ native tương đương; không tự chọn màn hình", details: ["discovery": discovery])
+                    return
+                }
+                let eventLabel = domCaptureNativeScreenType()
+                let nativePayload = domCaptureNativeHierarchy(in: nativeRoot.root)
+                domCaptureSequence += 1
+                let record: [String: Any] = [
+                    "event_id": String(format: "DOM-%03d", domCaptureSequence),
+                    "session_id": domCaptureSessionID,
+                    "captured_at": ISO8601DateFormatter().string(from: Date()),
+                    "screen_type": eventLabel,
+                    "capture_mode": "native_uikit_view_hierarchy",
+                    "root_controller": nativeRoot.window.rootViewController.map { NSStringFromClass(type(of: $0)) } ?? "",
+                    "window_class": NSStringFromClass(type(of: nativeRoot.window)),
+                    "window_is_key": nativeRoot.window.isKeyWindow,
+                    "discovery": discovery,
+                    "native_view_hierarchy": nativePayload
+                ]
+                domCaptureRecords.append(record)
+                if domCaptureRecords.count > 40 { domCaptureRecords.removeFirst(domCaptureRecords.count - 40) }
+                refreshLog()
+                return
+            }
+            appendDOMCaptureError(
+                "Có WKWebView nhưng không xác định được một WebView nội dung chính duy nhất; không tự chọn để tránh lấy nhầm",
+                details: ["discovery": discovery]
+            )
             return
         }
 
