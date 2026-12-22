@@ -294,3 +294,13 @@ Never infer build success from a successful source commit. Never infer runtime s
 - GitHub staff publicly confirmed macOS capacity peaks are causing longer queues/cancellations; official docs explicitly acknowledge longer macOS startup during high demand. Public status page was green for Actions on Dec 22, but individual runner-label capacity is not shown.
 - Conclusion: GitHub-hosted macOS capacity pressure is the best-supported cause; no evidence of a TPIOS workflow defect. No source/workflow changes; no Actions run was started by this investigation.
 - NOT TESTED: whether run #317 later acquired a runner after the API snapshot; account-wide concurrent usage was not fully visible.
+
+
+## 2026-12-22 — CP-33: Giảm dữ liệu DOM capture
+
+- IMPLEMENTED: thay native hierarchy dump bằng danh sách phẳng tối đa 32 label/button/accessibility/placeholder có nội dung, có class tùy biến để nhận diện thành phần.
+- IMPLEMENTED: loại bỏ discovery/window summaries khỏi JSON; loại bỏ frame/alpha/depth/scroll geometry, generic wrapper nodes, child hierarchy và metadata trùng lặp.
+- IMPLEMENTED: WebView payload phân nhóm theo screen type, giới hạn số lượng; bỏ images/counts/search input value và nested child descriptions.
+- PRIVACY: không đọc UITextField.text, UISearchBar.text hoặc input.value; URL query/hash bị loại; email/điện thoại được che.
+- Source commit: 09d793c1c967c28080bb377480eee6f5008bfc61.
+- NOT TESTED: Swift compile/build, Actions, install và iPhone runtime. User chạy workflow thủ công.
