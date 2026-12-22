@@ -3090,7 +3090,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           let screenType='Chưa nhận diện';
           if(missionNodes.length) screenType='Danh sách nhiệm vụ';
           else if(storeLinks.length>=1) screenType='Danh sách gian hàng';
-          else if(path.startsWith('/shop/')||storeMarkers.length) screenType='Gian hàng';.test(path)||storeMarkers.length) screenType='Gian hàng';
+          else if(path.startsWith('/shop/')||storeMarkers.length) screenType='Gian hàng';
           else if(headings.some(e=>e.tagName.toLowerCase()==='h1')&&prices.length>0&&productLinks.length<=1) screenType='Chi tiết sản phẩm';
           else if(searchFields.length>0&&productLinks.length>0) screenType='Kết quả tìm kiếm';
           else if(productLinks.length>=2) screenType='Danh sách sản phẩm';
