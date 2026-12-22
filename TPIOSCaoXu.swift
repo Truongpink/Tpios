@@ -30,7 +30,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private let clearButton = UIButton(type: .system)
     private let resizeHandle = UILabel()
     private let domModeButton = UIButton(type: .system)
-    private let domTypeControl = UISegmentedControl(items: ["Nhiệm vụ", "DS sản phẩm", "Chi tiết SP", "Tìm kiếm", "Gian hàng"])
+    private let domScopeLabel = UISegmentedControl(items: ["Nhiệm vụ", "DS sản phẩm", "Chi tiết SP", "Tìm kiếm", "Gian hàng"])
     private let domCaptureButton = UIButton(type: .system)
 
     private var taskNames: [String] = []
@@ -236,14 +236,15 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
         configureSmallButton(domModeButton, title: "Ghi DOM thủ công", action: #selector(domModeTapped))
         addSubview(domModeButton)
-        domTypeControl.selectedSegmentIndex = 0
-        domTypeControl.selectedSegmentTintColor = UIColor(red: 0.20, green: 0.66, blue: 0.48, alpha: 1)
-        domTypeControl.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .normal)
-        domTypeControl.setTitleTextAttributes([.foregroundColor: UIColor.white], for: .selected)
-        addSubview(domTypeControl)
-        configureSmallButton(domCaptureButton, title: "Ghi nhận DOM màn hình này", action: #selector(captureDOMTapped))
+        domScopeLabel.text = "Tự nhận diện màn hình · chỉ ghi phần liên quan"
+        domScopeLabel.textColor = UIColor.white.withAlphaComponent(0.72)
+        domScopeLabel.font = .systemFont(ofSize: 10, weight: .medium)
+        domScopeLabel.textAlignment = .center
+        domScopeLabel.adjustsFontSizeToFitWidth = true
+        addSubview(domScopeLabel)
+        configureSmallButton(domCaptureButton, title: "Ghi DOM nhiệm vụ này", action: #selector(captureDOMTapped))
         addSubview(domCaptureButton)
-        domTypeControl.isHidden = true
+        domScopeLabel.isHidden = true
         domCaptureButton.isHidden = true
 
         resizeHandle.text = "↘"
@@ -337,11 +338,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         clearButton.frame = CGRect(x: inset + (width + 6 * scale) / 2, y: footerY, width: (width - 6 * scale) / 2, height: 30 * scale)
         if domCaptureModeEnabled {
             domModeButton.frame = CGRect(x: inset, y: header + 6 * scale, width: width, height: 28 * scale)
-            domTypeControl.frame = CGRect(x: inset, y: header + 40 * scale, width: width, height: 30 * scale)
-            domCaptureButton.frame = CGRect(x: inset, y: header + 76 * scale, width: width, height: 36 * scale)
-            logTitleLabel.frame = CGRect(x: inset, y: header + 116 * scale, width: width, height: 16 * scale)
-            logView.frame = CGRect(x: inset, y: header + 134 * scale, width: width,
-                                   height: max(20, footerY - header - 140 * scale))
+            domScopeLabel.frame = CGRect(x: inset, y: header + 40 * scale, width: width, height: 28 * scale)
+            domCaptureButton.frame = CGRect(x: inset, y: header + 70 * scale, width: width, height: 36 * scale)
+            logTitleLabel.frame = CGRect(x: inset, y: header + 110 * scale, width: width, height: 16 * scale)
+            logView.frame = CGRect(x: inset, y: header + 128 * scale, width: width,
+                                   height: max(20, footerY - header - 134 * scale))
         } else {
             domModeButton.frame = CGRect(x: inset, y: buttonY + buttonSize + 18 * scale, width: width, height: 26 * scale)
             let logY = buttonY + buttonSize + 48 * scale
@@ -2783,7 +2784,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             logTitleLabel.text = "LOG CHẠM ĐIỂM DANH / NHẬN XU"
             copyButton.setTitle(domCaptureRecords.isEmpty ? "Sao chép log" : "Sao chép DOM", for: .normal)
             clearButton.setTitle(domCaptureRecords.isEmpty ? "Xóa log" : "Xóa DOM", for: .normal)
-            domTypeControl.isHidden = true
+            domScopeLabel.isHidden = true
             domCaptureButton.isHidden = true
             sessionActive = true
             startObserver()
@@ -2802,14 +2803,14 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             logTitleLabel.text = "DỮ LIỆU DOM ĐÃ GHI · KHÔNG TỰ ĐỘNG THAO TÁC"
             copyButton.setTitle("Sao chép JSON", for: .normal)
             clearButton.setTitle("Xóa dữ liệu", for: .normal)
-            domTypeControl.isHidden = false
+            domScopeLabel.isHidden = false
             domCaptureButton.isHidden = false
             refresh()
         }
         let hideAutomationControls = domCaptureModeEnabled
         [statusLabel, progressLabel, progressView, processTitleLabel, processLabel,
          startButton, stopButton, startCaption, stopCaption].forEach { $0.isHidden = hideAutomationControls }
-        domTypeControl.isHidden = !domCaptureModeEnabled
+        domScopeLabel.isHidden = !domCaptureModeEnabled
         domCaptureButton.isHidden = !domCaptureModeEnabled
         setNeedsLayout()
         layoutIfNeeded()
@@ -2843,7 +2844,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         ]
 
         func visit(_ view: UIView, parentCustomClass: String?, depth: Int) {
-            guard elements.count < 32, visitedCount < 240, depth < 14,
+            guard elements.count < 10, visitedCount < 160, depth < 12,
                   domCaptureIsEffectivelyVisible(view) else { return }
             visitedCount += 1
 
@@ -2893,18 +2894,13 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
             let nextParent = customClass ?? parentCustomClass
             for child in view.subviews {
-                if elements.count >= 32 { break }
+                if elements.count >= 10 { break }
                 visit(child, parentCustomClass: nextParent, depth: depth + 1)
             }
         }
 
         visit(root, parentCustomClass: nil, depth: 0)
         return elements
-    }
-
-    private func domCaptureNativeScreenType() -> String {
-        let labels = ["Danh sách nhiệm vụ", "Danh sách sản phẩm", "Chi tiết sản phẩm", "Kết quả tìm kiếm", "Gian hàng"]
-        return labels[max(0, min(labels.count - 1, domTypeControl.selectedSegmentIndex))]
     }
 
     @objc private func captureDOMTapped() {
@@ -2946,9 +2942,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             selected = nil
         }
 
-        let labels = ["Danh sách nhiệm vụ", "Danh sách sản phẩm", "Chi tiết sản phẩm", "Kết quả tìm kiếm", "Gian hàng"]
-        let eventLabel = labels[max(0, min(labels.count - 1, domTypeControl.selectedSegmentIndex))]
-
         guard let webView = selected else {
             if !candidates.isEmpty {
                 appendDOMCaptureError("Có nhiều WebView phù hợp; không thể xác định màn hình cần ghi")
@@ -2984,7 +2977,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 "event_id": String(format: "DOM-%03d", domCaptureSequence),
                 "session_id": domCaptureSessionID,
                 "captured_at": ISO8601DateFormatter().string(from: Date()),
-                "screen_type": eventLabel,
+                "screen_type": "Màn hình native Lazada (chưa phân loại)",
                 "elements": elements
             ]
             domCaptureRecords.append(record)
@@ -3021,7 +3014,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           };
           const describe = element => {
             const tag=element.tagName.toLowerCase(),attrs={};
-            ['id','class','role','aria-label','data-testid'].forEach(key=>{
+            ['id','class','role','aria-label'].forEach(key=>{
               const value=element.getAttribute(key); if(value)attrs[key]=cleanText(value).slice(0,80);
             });
             const item={tag,attrs,path:selectorPath(element),text:cleanText(element.innerText||element.textContent)};
@@ -3029,23 +3022,56 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             return item;
           };
           const nodes=selector=>Array.from(document.querySelectorAll(selector)).filter(visible);
-          const screenType=__SCREEN_TYPE__;
-          const missions=screenType==='Danh sách nhiệm vụ'
-            ? nodes('.mission-item-center').slice(0,12).map(describe) : [];
-          const products=(screenType==='Danh sách sản phẩm'||screenType==='Kết quả tìm kiếm')
-            ? nodes('a').filter(a=>a.querySelector('img')||/product|item|sku/i.test(a.href||'')||/₫|đ|đánh giá|sold|đã bán/i.test(a.innerText||'')).slice(0,12).map(describe) : [];
-          const content=(screenType==='Chi tiết sản phẩm'||screenType==='Kết quả tìm kiếm'||screenType==='Gian hàng')
-            ? nodes('h1,h2,h3,[class*="price"],[class*="Price"],[class*="title"],[class*="Title"],[class*="sku"],[class*="rating"],[class*="review"],[class*="sold"],[data-price]').slice(0,14).map(describe) : [];
-          const actions=nodes('a,button,[role="button"],[onclick]').slice(0,12).map(describe);
-          const headings=nodes('h1,h2,h3,[role="heading"]').slice(0,5).map(e=>({tag:e.tagName.toLowerCase(),text:cleanText(e.innerText||e.textContent)}));
+          const missionNodes=nodes('.mission-item-center').filter(e=>cleanText(e.innerText||e.textContent).length>4).slice(0,8);
+          const searchFields=nodes('input[type="search"],input[placeholder],[role="search"] input').slice(0,2)
+            .map(e=>({tag:e.tagName.toLowerCase(),placeholder:cleanText(e.getAttribute('placeholder')||e.getAttribute('aria-label')).slice(0,80)}))
+            .filter(e=>e.placeholder);
+          const productLinks=[];
+          const seenProducts=new Set();
+          for(const a of nodes('a')) {
+            const label=cleanText(a.innerText||a.textContent);
+            const href=safeURL(a.href);
+            const looksLikeProduct=(!!a.querySelector('img')||/product|item|sku/i.test(a.href||''));
+            if(!looksLikeProduct||label.length<12||!href||seenProducts.has(href))continue;
+            if(/voucher|quảng cáo|đăng nhập|đăng ký/i.test(label))continue;
+            seenProducts.add(href);
+            productLinks.push(a);
+            if(productLinks.length>=6)break;
+          }
+          const headings=nodes('h1,h2,[role="heading"]').slice(0,3);
+          const prices=nodes('[class*="price"],[data-price]').filter(e=>/[0-9]/.test(cleanText(e.innerText||e.textContent))).slice(0,4);
+          const storeMarkers=nodes('[class*="shop-name"],[class*="seller-name"],[class*="store-name"],[class*="shopName"],[class*="sellerName"]').slice(0,3);
+          const path=location.pathname.toLowerCase();
+          let screenType='Chưa nhận diện';
+          if(missionNodes.length) screenType='Danh sách nhiệm vụ';
+          else if(storeMarkers.length||/shop|store|seller/.test(path)) screenType='Gian hàng';
+          else if(headings.some(e=>e.tagName.toLowerCase()==='h1')&&prices.length>0&&productLinks.length<=1) screenType='Chi tiết sản phẩm';
+          else if(searchFields.length>0&&productLinks.length>0) screenType='Kết quả tìm kiếm';
+          else if(productLinks.length>=2) screenType='Danh sách sản phẩm';
+          if(screenType==='Chưa nhận diện') return {capture_error:'Không nhận diện chắc chắn loại màn hình Lazada; không ghi DOM đại trà để tránh dữ liệu thừa.'};
+          const missionItems=screenType==='Danh sách nhiệm vụ'
+            ? missionNodes.map(e=>({item:describe(e),controls:Array.from(e.querySelectorAll('a,button,[role="button"]')).filter(visible).slice(0,2).map(describe)})) : [];
+          const productItems=(screenType==='Danh sách sản phẩm'||screenType==='Kết quả tìm kiếm'||screenType==='Gian hàng')
+            ? productLinks.slice(0,5).map(describe) : [];
+          const detailFields=screenType==='Chi tiết sản phẩm'
+            ? [...headings.slice(0,1),...prices].slice(0,5).map(describe) : [];
+          const storeFields=screenType==='Gian hàng'
+            ? storeMarkers.map(describe) : [];
+          const detailActions=screenType==='Chi tiết sản phẩm'
+            ? nodes('button,[role="button"],a').filter(e=>/mua ngay|thêm vào giỏ|nhận xu|follow|theo dõi/i.test(cleanText(e.innerText||e.getAttribute('aria-label')))).slice(0,4).map(describe) : [];
           return {
-            title:cleanText(document.title),
-            url:safeURL(location.href),
             screen_type:screenType,
-            headings,missions,products,content,actions
+            page_title:cleanText(document.title),
+            page_url:safeURL(location.href),
+            mission_items:missionItems,
+            search_fields:screenType==='Kết quả tìm kiếm'?searchFields:[],
+            product_items:productItems,
+            product_detail:detailFields,
+            detail_actions:detailActions,
+            store_info:storeFields
           };
         })();
-        """.replacingOccurrences(of: "__SCREEN_TYPE__", with: "'\(eventLabel)'")
+        """
 
         webView.evaluateJavaScript(script) { [weak self] result, error in
             guard let self, self.domCaptureModeEnabled else { return }
@@ -3057,12 +3083,20 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 self.appendDOMCaptureError("Nội dung trang không trả về dữ liệu hợp lệ")
                 return
             }
+            if let captureError = payload["capture_error"] as? String {
+                self.appendDOMCaptureError(captureError)
+                return
+            }
+            guard let screenType = payload["screen_type"] as? String else {
+                self.appendDOMCaptureError("DOM không xác định được loại màn hình")
+                return
+            }
             self.domCaptureSequence += 1
             let record: [String: Any] = [
                 "event_id": String(format: "DOM-%03d", self.domCaptureSequence),
                 "session_id": self.domCaptureSessionID,
                 "captured_at": ISO8601DateFormatter().string(from: Date()),
-                "screen_type": eventLabel,
+                "screen_type": screenType,
                 "page": payload
             ]
             self.domCaptureRecords.append(record)
@@ -3159,7 +3193,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
          startButton, stopButton, startCaption, stopCaption].forEach {
             $0.isHidden = hideAutomationControls
         }
-        domTypeControl.isHidden = hidden || !domCaptureModeEnabled
+        domScopeLabel.isHidden = hidden || !domCaptureModeEnabled
         domCaptureButton.isHidden = hidden || !domCaptureModeEnabled
         tuckHandle.isHidden = !hidden
     }
