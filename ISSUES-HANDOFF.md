@@ -317,3 +317,13 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Fix: use interpolated numeric strings for scroll content size and offset; remove two unused locals flagged in same compile.
 - Workflow YAML inspected; no changes required. No Actions dispatch/rerun, release or install performed.
 - Next: user manually runs Build TPIOS dylib. If another compiler error appears, share the new run result/log for evidence-based follow-up.
+
+
+## 2026-12-22 — CP-32 handoff: macOS runner queue
+
+- User-reported: job waits at `Job is waiting for a hosted runner` then reports it is about to start on a hosted runner.
+- VERIFIED: `.github/workflows/build.yml` has one `runs-on: macos-latest` job, no concurrency group and no matrix. No YAML issue identified.
+- VERIFIED: run #316 (`50974201846`) created `04:41:23Z`, cancelled `04:55:14Z` (13m51s total); run #317 (`50976255968`) remained queued at last API inspection. Historical end-to-end durations vary widely.
+- GitHub staff confirmed increased demand and capacity peaks for Mac runners; docs warn macOS starts may be slower at high demand. Status page reported Actions operational but has no per-label runner capacity indicator.
+- Action: no code/workflow modification. Wait for current run to acquire a runner; if it is cancelled before any step with a hosted-runner acquisition/capacity annotation, record that evidence and avoid repeated immediate retries. Do not change runner labels without a compatibility/capacity test.
+- NOT TESTED: final state of #317 beyond last API snapshot; no dispatch/rerun/build/release/install performed by this investigation.
