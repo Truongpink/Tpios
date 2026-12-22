@@ -377,3 +377,5 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Source commits: `b26ac96b1c8c463080ba8234154db2a3e90c5e94`, `dd163f5ff24da4009cf7570dfe1ff5a43f77c0b9`, `e2b4908ab3e6c7d9e11a43d8052520e16638f43b`, `d2eb40659c81de1a5a4015d564ef6e7380a530c1`.
 - Source-level checks: store/product predicates separated; broad image-only product heuristic removed; native labels and compact payload present; five-tab selector remains absent.
 - Swift compile, GitHub Actions, installation and live Lazada capture on iPhone: NOT TESTED. No workflow was run.
+
+- Follow-up source commit: `f486b061ececdd774f32797169e75376c90f2866` — corrected the store-page condition and re-fetched `main`; source-level check confirms the condition is syntactically clean.
