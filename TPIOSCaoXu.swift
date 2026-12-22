@@ -2972,13 +2972,40 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 return
             }
 
+            let searchBar = elements.contains {
+                ($0["container_class"] as? String) == "LAAIOSSearchBar"
+            }
+            let searchPlaceholder = elements.first {
+                ($0["container_class"] as? String) == "LAAIOSSearchBar" &&
+                ($0["kind"] as? String) == "input_placeholder"
+            }?["text"] as? String
+            let hasSearchBack = elements.contains {
+                ($0["container_class"] as? String) == "LAAIOSSearchBar" &&
+                ($0["text"] as? String) == "SearchResult_HeaderBar_Button_Back"
+            }
+            let brandHeader = elements.contains {
+                ($0["class"] as? String) == "LALazmallHeaderView" &&
+                ($0["text"] as? String) == "Thương Hiệu"
+            }
+            let nativeScreenType: String
+            var page: [String: Any] = [:]
+            if searchBar, let searchPlaceholder {
+                nativeScreenType = "Thanh tìm kiếm native"
+                page["search_fields"] = [["source": "native", "placeholder": searchPlaceholder]]
+                if hasSearchBack { page["page_title"] = "Tìm kiếm Lazada" }
+            } else if brandHeader {
+                nativeScreenType = "Trang thương hiệu LazMall (native)"
+                page["page_title"] = "Thương Hiệu"
+            } else {
+                nativeScreenType = "Màn hình native Lazada (chưa phân loại)"
+            }
+            page["screen_type"] = nativeScreenType
             domCaptureSequence += 1
             let record: [String: Any] = [
                 "event_id": String(format: "DOM-%03d", domCaptureSequence),
                 "session_id": domCaptureSessionID,
                 "captured_at": ISO8601DateFormatter().string(from: Date()),
-                "screen_type": "Màn hình native Lazada (chưa phân loại)",
-                "elements": elements
+                "page": page
             ]
             domCaptureRecords.append(record)
             if domCaptureRecords.count > 40 { domCaptureRecords.removeFirst(domCaptureRecords.count - 40) }
@@ -3026,50 +3053,67 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           const searchFields=nodes('input[type="search"],input[placeholder],[role="search"] input').slice(0,2)
             .map(e=>({tag:e.tagName.toLowerCase(),placeholder:cleanText(e.getAttribute('placeholder')||e.getAttribute('aria-label')).slice(0,80)}))
             .filter(e=>e.placeholder);
+          const path=location.pathname.toLowerCase();
+          const storeLinks=[];
+          const seenStores=new Set();
+          for(const a of nodes('a[href]')) {
+            const href=safeURL(a.href);
+            const label=cleanText(a.innerText||a.textContent);
+            const className=typeof a.className==='string'?a.className:'';
+            const isStoreCard=/storeCard_/i.test(className)||/\\/shop\\//i.test(a.getAttribute('href')||'');
+            if(!isStoreCard||!href||!label||seenStores.has(href))continue;
+            seenStores.add(href);
+            storeLinks.push(a);
+            if(storeLinks.length>=5)break;
+          }
           const productLinks=[];
           const seenProducts=new Set();
-          for(const a of nodes('a')) {
+          for(const a of nodes('a[href]')) {
             const label=cleanText(a.innerText||a.textContent);
             const href=safeURL(a.href);
-            const looksLikeProduct=(!!a.querySelector('img')||/product|item|sku/i.test(a.href||''));
-            if(!looksLikeProduct||label.length<12||!href||seenProducts.has(href))continue;
+            const className=typeof a.className==='string'?a.className:'';
+            const card=a.closest('[class*="product"],[class*="goods"],[class*="item-card"]');
+            const cardClass=card&&typeof card.className==='string'?card.className:'';
+            const productEvidence=/product|goods|item-card/i.test(className+' '+cardClass)||/\\/(?:products?|items?)\\//i.test(a.getAttribute('href')||'')||/[?&](?:itemId|productId|sku)=/i.test(a.getAttribute('href')||'');
+            const isStoreLink=/\\/shop\\//i.test(a.getAttribute('href')||'')||/storeCard_/i.test(className);
+            if(!productEvidence||isStoreLink||label.length<12||!href||seenProducts.has(href))continue;
             if(/voucher|quảng cáo|đăng nhập|đăng ký/i.test(label))continue;
             seenProducts.add(href);
             productLinks.push(a);
-            if(productLinks.length>=6)break;
+            if(productLinks.length>=5)break;
           }
           const headings=nodes('h1,h2,[role="heading"]').slice(0,3);
           const prices=nodes('[class*="price"],[data-price]').filter(e=>/[0-9]/.test(cleanText(e.innerText||e.textContent))).slice(0,4);
           const storeMarkers=nodes('[class*="shop-name"],[class*="seller-name"],[class*="store-name"],[class*="shopName"],[class*="sellerName"]').slice(0,3);
-          const path=location.pathname.toLowerCase();
           let screenType='Chưa nhận diện';
           if(missionNodes.length) screenType='Danh sách nhiệm vụ';
-          else if(storeMarkers.length||/shop|store|seller/.test(path)) screenType='Gian hàng';
+          else if(storeLinks.length>=1) screenType='Danh sách gian hàng';
+          else if(/^\\/shop\\//.test(path)||storeMarkers.length) screenType='Gian hàng';
           else if(headings.some(e=>e.tagName.toLowerCase()==='h1')&&prices.length>0&&productLinks.length<=1) screenType='Chi tiết sản phẩm';
           else if(searchFields.length>0&&productLinks.length>0) screenType='Kết quả tìm kiếm';
           else if(productLinks.length>=2) screenType='Danh sách sản phẩm';
           if(screenType==='Chưa nhận diện') return {capture_error:'Không nhận diện chắc chắn loại màn hình Lazada; không ghi DOM đại trà để tránh dữ liệu thừa.'};
           const missionItems=screenType==='Danh sách nhiệm vụ'
             ? missionNodes.map(e=>({item:describe(e),controls:Array.from(e.querySelectorAll('a,button,[role="button"]')).filter(visible).slice(0,2).map(describe)})) : [];
-          const productItems=(screenType==='Danh sách sản phẩm'||screenType==='Kết quả tìm kiếm'||screenType==='Gian hàng')
+          const productItems=(screenType==='Danh sách sản phẩm'||screenType==='Kết quả tìm kiếm')
             ? productLinks.slice(0,5).map(describe) : [];
+          const storeItems=screenType==='Danh sách gian hàng'
+            ? storeLinks.slice(0,5).map(describe) : [];
           const detailFields=screenType==='Chi tiết sản phẩm'
             ? [...headings.slice(0,1),...prices].slice(0,5).map(describe) : [];
-          const storeFields=screenType==='Gian hàng'
-            ? storeMarkers.map(describe) : [];
           const detailActions=screenType==='Chi tiết sản phẩm'
             ? nodes('button,[role="button"],a').filter(e=>/mua ngay|thêm vào giỏ|nhận xu|follow|theo dõi/i.test(cleanText(e.innerText||e.getAttribute('aria-label')))).slice(0,4).map(describe) : [];
-          return {
+          const payload={
             screen_type:screenType,
             page_title:cleanText(document.title),
-            page_url:safeURL(location.href),
             mission_items:missionItems,
-            search_fields:screenType==='Kết quả tìm kiếm'?searchFields:[],
             product_items:productItems,
-            product_detail:detailFields,
-            detail_actions:detailActions,
-            store_info:storeFields
+            store_items:storeItems,
+            search_fields:screenType==='Kết quả tìm kiếm'?searchFields:[],
+            detail_actions:detailActions
           };
+          if(screenType==='Chi tiết sản phẩm') payload.product_detail=detailFields;
+          return payload;
         })();
         """
 
