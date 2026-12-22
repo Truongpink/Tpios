@@ -170,3 +170,11 @@ Với nội dung Lazada chạy trong WKWebView, UIKit có thể chỉ trả về
 
 ### Trạng thái
 CP-35 đã xác minh khả năng kiến trúc ở mức mã nguồn, chưa có recorder code, chưa build và chưa kiểm tra trên iPhone. Bước tiếp theo: triển khai recorder tối thiểu Start/Stop và xuất một bản ghi để người dùng kiểm tra trước khi làm replay.
+
+
+## CP-36 — Giới hạn an toàn của Touch Recorder
+
+- Không bật hoặc cài một hook toàn cục `UIApplication.sendEvent` để ghi chạm thật trong phiên CP-36.
+- `CHMTouchBackend.m` đang dùng chính `UIApplication.sendEvent` để chuyển tiếp `UIEvent`/`UITouch` tổng hợp của TPIOS. Chưa chứng minh được bộ lọc phân biệt chắc chắn event vật lý và event tổng hợp, cũng như không xung đột với hook khác.
+- Vì vậy không có recorder thao tác Lazada nào được triển khai ở checkpoint này. Không dùng recorder overlay-only để tuyên bố đã ghi thao tác trên Lazada.
+- Toàn bộ quy trình Cào xu hiện tại tiếp tục giữ nguyên; không yêu cầu người dùng thay đổi thao tác hoặc cấu hình.
