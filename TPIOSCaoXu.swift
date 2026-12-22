@@ -3060,7 +3060,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             const href=safeURL(a.href);
             const label=cleanText(a.innerText||a.textContent);
             const className=typeof a.className==='string'?a.className:'';
-            const isStoreCard=/storeCard_/i.test(className)||/\\/shop\\//i.test(a.getAttribute('href')||'');
+            const isStoreCard=/storeCard_/i.test(className)||(a.getAttribute('href')||'').toLowerCase().includes('/shop/');
             if(!isStoreCard||!href||!label||seenStores.has(href))continue;
             seenStores.add(href);
             storeLinks.push(a);
@@ -3074,8 +3074,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             const className=typeof a.className==='string'?a.className:'';
             const card=a.closest('[class*="product"],[class*="goods"],[class*="item-card"]');
             const cardClass=card&&typeof card.className==='string'?card.className:'';
-            const productEvidence=/product|goods|item-card/i.test(className+' '+cardClass)||/\\/(?:products?|items?)\\//i.test(a.getAttribute('href')||'')||/[?&](?:itemId|productId|sku)=/i.test(a.getAttribute('href')||'');
-            const isStoreLink=/\\/shop\\//i.test(a.getAttribute('href')||'')||/storeCard_/i.test(className);
+            const rawHref=(a.getAttribute('href')||'').toLowerCase();
+            const productEvidence=/product|goods|item-card/i.test(className+' '+cardClass)||['/product/','/products/','/item/','/items/'].some(part=>rawHref.includes(part))||/[?&](?:itemId|productId|sku)=/i.test(rawHref);
+            const isStoreLink=rawHref.includes('/shop/')||/storeCard_/i.test(className);
             if(!productEvidence||isStoreLink||label.length<12||!href||seenProducts.has(href))continue;
             if(/voucher|quảng cáo|đăng nhập|đăng ký/i.test(label))continue;
             seenProducts.add(href);
@@ -3088,7 +3089,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           let screenType='Chưa nhận diện';
           if(missionNodes.length) screenType='Danh sách nhiệm vụ';
           else if(storeLinks.length>=1) screenType='Danh sách gian hàng';
-          else if(/^\\/shop\\//.test(path)||storeMarkers.length) screenType='Gian hàng';
+          else if(path.startsWith('/shop/')||storeMarkers.length) screenType='Gian hàng';.test(path)||storeMarkers.length) screenType='Gian hàng';
           else if(headings.some(e=>e.tagName.toLowerCase()==='h1')&&prices.length>0&&productLinks.length<=1) screenType='Chi tiết sản phẩm';
           else if(searchFields.length>0&&productLinks.length>0) screenType='Kết quả tìm kiếm';
           else if(productLinks.length>=2) screenType='Danh sách sản phẩm';
