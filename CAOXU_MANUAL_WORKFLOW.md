@@ -188,3 +188,14 @@ CP-35 đã xác minh khả năng kiến trúc ở mức mã nguồn, chưa có r
 - Native fallback giới hạn tối đa 10 text/control records; loại màn hình ghi rõ chưa phân loại.
 - Source commits: `1b0fb39fa0807b0e90427ebc8f52924b0d589d08` và `c87f10b0c4b220cd1182dd6c4cf8e4a43eaeeebd`.
 - Không sửa Touch Backend, task automation, thao tác chạm/cuộn/điều hướng/claim. Build, Actions, cài đặt và runtime iPhone: NOT TESTED; người dùng tự chạy workflow.
+
+
+## CP-40 — Phân biệt danh sách gian hàng và màn hình native Lazada
+
+- DOM-001 được xác định là danh sách gian hàng vì mỗi liên kết có class `storeCard_*` và URL `/shop/<slug>`. Capture tách các liên kết này vào `store_items`; không đưa chúng vào `product_items`.
+- Product link không còn được suy ra chỉ từ việc anchor có ảnh. Cần dấu hiệu class product/goods/item-card, URL product/item hoặc tham số định danh sản phẩm; shop link luôn bị loại khỏi product candidates.
+- Native search header: `LAAIOSSearchBar` + input placeholder được gắn nhãn `Thanh tìm kiếm native`, trường `search_fields` chỉ chứa placeholder. Đây không phải kết quả tìm kiếm và không ghi nội dung người dùng nhập.
+- Native LazMall brand header: `LALazmallHeaderView` + nhãn `Thương Hiệu` được gắn nhãn `Trang thương hiệu LazMall (native)`. Chỉ nhận diện nhóm màn hình; không tuyên bố nhiệm vụ đã hoàn thành hoặc tự động hóa thao tác.
+- Payload bỏ mảng rỗng và chỉ dùng các nhóm: `screen_type`, `page_title`, `mission_items`, `product_items`, `store_items`, `search_fields`, `detail_actions`. Native output không xuất cây UIKit hoặc danh sách element thô.
+- Giới hạn 5 store/product items giữ nguyên; native traversal/output caps không tăng. Touch backend, HID, scroll, navigation, mission automation và claim flow không đổi.
+- Build/Actions/iPhone runtime chưa được chạy; cần user tự build và ghi lại DOM mới để xác nhận phân loại trên thiết bị.
