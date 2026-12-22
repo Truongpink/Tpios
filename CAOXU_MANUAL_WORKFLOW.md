@@ -120,3 +120,8 @@ Giới hạn: nhãn sự kiện do người dùng chọn, không phải hệ th�
 ## CP-29 — Build repair note (2026-12-22)
 
 The CP-28 DOM discovery implementation initially failed the Swift compile stage in Actions run #309. The two blocking errors were a complex connectedScenes/window expression that exceeded the compiler's type-checking budget and use of NSStringFromCGRect. Both were corrected in source commit 71b97a42d45ae080b4e56a72a654e919342e4b65 by splitting scene/window enumeration into typed steps and using NSCoder.string(for:). This note does not change the observed manual Lazada workflow or establish build/runtime success.
+
+
+## CP-30 — Ghi cây giao diện native bằng tay
+
+Khi chọn một loại màn hình và bấm `Ghi nhận DOM màn hình này`, nếu không có WKWebView hiển thị, tool sẽ thử ghi cây UIKit native. Chọn cửa sổ nội dung foreground lớn nhất ở window level không cao hơn `.normal`; nếu có cửa sổ khác có diện tích gần tương đương (chênh dưới 10%) thì từ chối ghi để tránh lấy nhầm. JSON có `capture_mode: native_uikit_view_hierarchy`, `root_controller`, `window_class`, `discovery` và `native_view_hierarchy.hierarchy`. Cây giới hạn 180 node / 8 cấp; ghi class, frame, visible frame, UILabel/button/accessibility text đã che email/điện thoại, placeholder và hình học scroll. Không đọc nội dung đang nhập trong UITextField/UISearchBar. Không tự chạm, cuộn, điều hướng hoặc nhận xu. `DXScrollerLayoutCell`/`LASearchBaseDxCell` chỉ là tên class quan sát được; chưa được coi là product card cho đến khi hierarchy và nội dung thực tế chứng minh.
