@@ -125,3 +125,10 @@ The CP-28 DOM discovery implementation initially failed the Swift compile stage 
 ## CP-30 — Ghi cây giao diện native bằng tay
 
 Khi chọn một loại màn hình và bấm `Ghi nhận DOM màn hình này`, nếu không có WKWebView hiển thị, tool sẽ thử ghi cây UIKit native. Chọn cửa sổ nội dung foreground lớn nhất ở window level không cao hơn `.normal`; nếu có cửa sổ khác có diện tích gần tương đương (chênh dưới 10%) thì từ chối ghi để tránh lấy nhầm. JSON có `capture_mode: native_uikit_view_hierarchy`, `root_controller`, `window_class`, `discovery` và `native_view_hierarchy.hierarchy`. Cây giới hạn 180 node / 8 cấp; ghi class, frame, visible frame, UILabel/button/accessibility text đã che email/điện thoại, placeholder và hình học scroll. Không đọc nội dung đang nhập trong UITextField/UISearchBar. Không tự chạm, cuộn, điều hướng hoặc nhận xu. `DXScrollerLayoutCell`/`LASearchBaseDxCell` chỉ là tên class quan sát được; chưa được coi là product card cho đến khi hierarchy và nội dung thực tế chứng minh.
+
+
+## CP-33 — DOM capture tối thiểu (2026-12-22)
+
+DOM capture được giới hạn theo màn hình người dùng chọn. Native UIKit chỉ xuất tối đa 32 text/control records dạng phẳng (kind, text, class tùy biến và container class khi có, enabled cho button); không xuất cây hierarchy, frame, alpha, depth, geometry, window metadata hay class-count summary. WebView chỉ xuất tiêu đề/URL trang đã làm sạch và các nhóm nhiệm vụ, sản phẩm, nội dung hoặc nút phù hợp với screen type; mỗi nhóm được giới hạn số phần tử, không lồng cây con hoặc dump ảnh/counts.
+
+Mỗi record chỉ có một session_id, event_id, captured_at, screen_type và payload liên quan. Capture error chỉ ghi lý do ngắn. Không đọc nội dung đang nhập trong text field/search bar hoặc input.value; URL bỏ query/hash; email/điện thoại được che. Không thay đổi hành vi tự động hóa. Build và runtime chưa được kiểm tra.
