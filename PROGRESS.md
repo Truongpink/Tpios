@@ -433,3 +433,17 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Nghiên cứu: Apple WKWebView evaluateJavaScript completion handler xác nhận callback phân biệt kết quả và lỗi thực thi; MDN getBoundingClientRect mô tả kích thước/vị trí viewport. Các nguồn này hỗ trợ phân biệt tầng thực thi với tầng DOM nhưng không xác nhận cấu trúc Lazada hiện tại.
 - NOT TESTED: Swift compile, Actions, cài đặt và iPhone runtime. Cần một capture mới trên đúng màn hình lỗi để kết luận classifier signal nào thiếu.
 - Actions không được chạy; người dùng tự chạy workflow.
+
+
+## CP-47 — Ghi cấu trúc WebView theo tab, không yêu cầu phân loại trước (2026-12-22)
+
+- USER-REQUESTED: thay cách “classifier phải đoán đúng screen type rồi mới capture” bằng ghi nhận cấu trúc tab hiện tại trước, sau đó mới truy vết các nhiệm vụ.
+- VERIFIED SOURCE: capture hiện chọn một WKWebView từ các ứng viên theo diện tích hiển thị; script cũ trả `capture_error` khi tất cả screen classifier không khớp. Nhiệm vụ hiện được nhận diện qua `.mission-item-center` và controls liên quan trong wrapper.
+- IMPLEMENTED: bỏ việc từ chối snapshot chỉ vì `screenType === 'Chưa nhận diện'`. Màn hình không khớp classifier vẫn trả `screen_type: 'Tab Web (chưa phân loại)'` cùng snapshot cấu trúc giới hạn.
+- IMPLEMENTED: mọi WebView snapshot (cả recognized và unclassified) có `source_url` đã bỏ query/hash, `ready_state`, `structure_summary` (document root, tối đa 12 body children, số lượng node/anchor/button/form/mission) và tối đa 60 `interactive_elements` với selector path giới hạn, nhãn giới hạn, href sạch và interaction evidence.
+- IMPLEMENTED: thêm tối đa 40 `mission_candidates`; mỗi candidate ghi title giới hạn, path, wrapper path và tối đa 4 controls kèm href/event-handler evidence. Interactive elements có mission_context khi nằm trong mission card.
+- PRIVACY: không đọc input.value, nội dung form nhập, cookie, local/session storage, token hoặc auth; lọc data-* có tên nhạy cảm; không dump HTML/body text; URL bỏ query/hash; text được giới hạn và che email/điện thoại theo helper hiện có.
+- NOT IMPLEMENTED: chưa có tính năng so sánh before/after tự động, theo dõi event listener runtime, MutationObserver liên tục hoặc ghi thao tác chạm vật lý. Các snapshot thủ công nhiều lần vẫn là các event độc lập, chưa có diff engine. Không tuyên bố truy vết handler JS nội bộ nếu không có href/DOM evidence.
+- WEBKIT RESEARCH: Apple WKWebView evaluateJavaScript mô tả thực thi JS và kết quả/lỗi; WKUserContentController/WKScriptMessageHandler mô tả bridge JS-native. MDN MutationObserver mô tả quan sát thay đổi DOM theo subtree/options và disconnect; chưa bật observer trong CP-47 vì có thể tạo dữ liệu thừa và chưa cần cho snapshot thủ công.
+- SOURCE commits: 3ad2a764cea9ef5ea1a736227f62e22c80fc9b4f, e189914be23498023679d18b75acf2c9560215d7.
+- NOT TESTED: Swift compile, Actions, cài đặt, WKWebView runtime và dữ liệu thực tế trên iPhone. Không chạy workflow.
