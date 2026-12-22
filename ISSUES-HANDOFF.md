@@ -327,3 +327,13 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - GitHub staff confirmed increased demand and capacity peaks for Mac runners; docs warn macOS starts may be slower at high demand. Status page reported Actions operational but has no per-label runner capacity indicator.
 - Action: no code/workflow modification. Wait for current run to acquire a runner; if it is cancelled before any step with a hosted-runner acquisition/capacity annotation, record that evidence and avoid repeated immediate retries. Do not change runner labels without a compatibility/capacity test.
 - NOT TESTED: final state of #317 beyond last API snapshot; no dispatch/rerun/build/release/install performed by this investigation.
+
+
+## 2026-12-22 — CP-33 handoff: DOM payload bloat
+
+- User-provided native capture showed excessive repeated UIKit wrappers, geometry, window summaries and duplicate session metadata.
+- VERIFIED source cause: CP-30 serialized a bounded but still verbose native view hierarchy and attached discovery summaries to both native and WebKit records.
+- IMPLEMENTED in source commit 09d793c1c967c28080bb377480eee6f5008bfc61: flat native text/control evidence (max 32); screen-type-specific WebView evidence with bounded arrays; concise errors; no discovery dump or hierarchy/geometry metadata.
+- Privacy: text field/search bar values and Web input values are not read; URLs are sanitized; email/phone patterns are redacted.
+- Automation handlers, navigation, tap/scroll and claim behavior were not modified.
+- NOT TESTED: compile/build/Actions/install/device runtime. User runs the workflow manually; do not dispatch/rerun Actions.
