@@ -296,3 +296,14 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - No Actions dispatch/rerun, release, install or runtime test was performed. Next: user manually runs Build TPIOS dylib and shares result if it still fails.
 
 - Follow-up source commit 82ba542ba6c0fc7446ff94cdcd2338b353c479f7 removes two unused local counters reported by the same build log. No automation behavior change; build remains NOT TESTED after both commits.
+
+
+## 2026-12-22 — CP-30 handoff: native UI capture
+
+- Source change: `TPIOSCaoXu.swift` adds manual native UIKit hierarchy capture when no visible WKWebView is found.
+- Existing WebKit DOM capture path remains intact; ambiguous WebView selection remains a safe error.
+- Native snapshot fields: `capture_mode`, `root_controller`, `window_class`, `discovery`, `native_view_hierarchy` (bounded hierarchy).
+- Privacy: no typed text/search values, no cookies/storage/tokens, email/phone redaction; no full HTML or server upload.
+- No automation side effects: no tap, scroll, navigation, or reward claim.
+- NOT TESTED: Swift build, Actions, install, device runtime. Do not dispatch/rerun Actions; user runs build manually.
+- Next evidence: user manually opens the Lazada search result screen, selects `Kết quả tìm kiếm`, taps `Ghi nhận DOM màn hình này`, then copies JSON. Inspect the actual parent/child structure and labels before classifying any cell as a product card.
