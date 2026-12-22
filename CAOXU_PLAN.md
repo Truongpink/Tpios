@@ -427,3 +427,5 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - JSON giữ một session_id ở cấp sự kiện cùng event_id, captured_at, screen_type và dữ liệu cần thiết. Lỗi chỉ ghi thông báo ngắn, không đính kèm discovery dump.
 - Bảo vệ dữ liệu nhập: không đọc UITextField.text, UISearchBar.text hoặc input.value; URL bỏ query/hash; email/điện thoại được che.
 - Không thay đổi automation, task handlers, tap/scroll/navigation/claim. Không chạy Actions/build/install/device test; user tự chạy workflow.
+
+- Follow-up source commit: 9ad8ec15d1675bdc0cb5ea88e8076e944351113a. Native extraction now ignores generic/root-only labels, emits text only when associated with a meaningful custom UI class, and caps traversal at 240 visited views as well as 32 output records.
