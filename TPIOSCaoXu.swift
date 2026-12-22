@@ -2832,6 +2832,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private func domCaptureNativeElements(in root: UIView) -> [[String: Any]] {
         var elements: [[String: Any]] = []
         var seen = Set<String>()
+        var visitedCount = 0
         let genericClasses: Set<String> = [
             "UIView", "UIControl", "UILabel", "UIButton", "UIImageView",
             "UIScrollView", "UITableView", "UICollectionView",
@@ -2840,11 +2841,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         ]
 
         func visit(_ view: UIView, parentCustomClass: String?, depth: Int) {
-            guard elements.count < 32, depth < 14,
+            guard elements.count < 32, visitedCount < 240, depth < 14,
                   domCaptureIsEffectivelyVisible(view) else { return }
+            visitedCount += 1
 
             let className = NSStringFromClass(type(of: view))
-            let customClass = genericClasses.contains(className) ? nil : className
+            let customClass = depth == 0 || genericClasses.contains(className) ? nil : className
             var text: String?
             var kind: String?
             var enabled: Bool?
@@ -2870,7 +2872,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 if text != nil { kind = "accessibility_control" }
             }
 
-            if let text, let kind, text.count >= 2 {
+            if let text, let kind, text.count >= 2,
+               customClass != nil || parentCustomClass != nil {
                 let key = kind + "|" + text.folding(
                     options: [.caseInsensitive, .diacriticInsensitive], locale: .current
                 )
