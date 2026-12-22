@@ -373,3 +373,16 @@ Research only. No code changed, no build dispatched, no build result claimed, no
 
 ### Next checkpoint
 Add a minimal Start/Stop recorder and export exactly one touch record. Verify with one physical tap in Lazada on the user's iPhone. Only after that evidence exists should the project add multi-step capture or replay. Swipe replay is deferred because the current HID backend has no MOVE phase.
+
+
+## 2026-12-22 — CP-36: Touch Recorder blocked by event-pipeline isolation risk
+
+- Starting main: `33570b2915d52c194702f71fa2d6dc3a2d738d08` (fresh source files inspected from `main`).
+- ECC: Universal v1.0 read.
+- Evidence: `CHMTouchBackend.m` constructs synthetic UIKit touch events and calls `UIApplication.sendEvent`; it also sends HID events using a dedicated sender ID. `TPIOSController.swift` uses `TPIOSPassThroughWindow` for the overlay.
+- Finding: capturing physical touches on Lazada requires observing the shared UIKit event pipeline. Current source does not prove a collision-free hook, reliable physical-vs-synthetic event filter, or safe install/remove lifecycle.
+- Decision: stop before source modification. Do not add a global hook/swizzle or an overlay-only substitute that would falsely claim to record Lazada touches.
+- Files changed in source: none. Stable Cào xu paths remain untouched.
+- Build / Actions / install / device: NOT RUN.
+- Status: RESEARCHED; implementation BLOCKED by safety gate; runtime NOT TESTED.
+- Reopen only with a demonstrably isolated event-observation design and evidence that original events are forwarded exactly once and synthetic HID events are excluded.
