@@ -344,3 +344,15 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Quyết định theo yêu cầu bảo vệ chức năng ổn định: dừng trước khi sửa source. Không thêm hook/swizzle, không thay đổi bất kỳ file code nào.
 - Source implementation: NONE. Build/Actions/device: NOT RUN.
 - Status: RESEARCHED / BLOCKED FOR SAFE IMPLEMENTATION; NOT IMPLEMENTED; NOT RUNTIME VERIFIED.
+
+
+## 2026-12-22 — CP-37: Đánh giá tái sử dụng CHMTouchBackend
+
+- Đã đọc lại ECC Shin Universal v1.0 và kiểm tra source `main`.
+- VERIFIED: `CHMTouchBackend` chỉ phát chạm giả lập DOWN/UP; `TPIOSAutoClickEngine` chỉ gọi backend để phát chạm, không ghi nhận ngón tay thật.
+- VERIFIED: `manualTargetTaps` trong `TPIOSCaoXu.swift` là click listener của WebView DOM, không phải bộ ghi chạm vật lý UIKit.
+- VERIFIED: repo đã có nhiều method-swizzling hook ở các thành phần khác. Chưa có `UIApplication.sendEvent` recorder; thêm hook toàn cục khi chưa chứng minh được lọc HID giả và chuyển tiếp event an toàn có nguy cơ hồi quy.
+- Kết luận: có thể tái sử dụng `CHMTouchBackend` làm đầu ra phát lại cho các bản ghi DOWN/UP sau này, nhưng backend không thể tự tạo đầu vào ghi chạm tay. Chưa có đường thu chạm thật đủ an toàn để triển khai Start/Stop.
+- Quyết định: dừng trước khi sửa source; không thay đổi backend, bootstrap, controller, WebView, Cào xu hoặc menu.
+- Source changes: NONE. Build/Actions/release/install/device: NOT RUN.
+- Trạng thái: RESEARCHED; Touch Recorder NOT IMPLEMENTED; replay reuse CONDITIONAL; runtime NOT TESTED.
