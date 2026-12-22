@@ -389,3 +389,15 @@ Never infer build success from a successful source commit. Never infer runtime s
 - LIMIT: đây là toàn bộ thẻ đã có trong DOM tại thời điểm capture. Không tự cuộn trang, không kích hoạt lazy-load; nếu Lazada chỉ tạo thẻ khi cuộn thì cần capture khác sau khi chúng được tải. Đích thực tế của điều hướng SPA/JavaScript/native chưa được xác minh chỉ từ href.
 - BẢO TOÀN: không sửa touch backend, automation, scroll, claim, observer, giao diện hay workflow. Một bản ghi tổng hợp vẫn là một event DOM.
 - NOT TESTED: Swift compile, Actions, cài đặt, runtime iPhone và đối chiếu JSON DOM thực tế. Người dùng tự chạy workflow; không có Actions nào được dispatch.
+
+
+## 2026-12-22 — CP-43: Lấy control trong wrapper nhiệm vụ LazCoins
+
+- USER-REPORTED: DOM-001 ghi nhận 14 .mission-item-center, nhưng cả 14 controls[] đều rỗng; đường dẫn node cho thấy mỗi card nằm trong li.mission-item-wrapper.
+- VERIFIED trước sửa: DOM capture chỉ truy vấn các control bên trong chính .mission-item-center; vì vậy control nằm ngoài node card không thể được tìm thấy.
+- IMPLEMENTED: truy vấn control trong li.mission-item-wrapper tương ứng; fallback leo tối đa 3 ancestor nhưng dừng nếu wrapper chứa hơn một mission card. Không lấy control từ nhiệm vụ khác.
+- IMPLEMENTED: payload từng nhiệm vụ thêm wrapper info, tối đa 8 direct-child summaries, control_status, mission_name, control_type (execute/claim/interactive), selector, onclick_present, data-* giới hạn 8 thuộc tính và thông tin href/destination. Tối đa 4 control mỗi nhiệm vụ.
+- DESTINATION SAFETY: href chỉ được ghi là href_available_navigation_not_verified; handler JS/delegated hoặc control không có href tiếp tục yêu cầu quan sát click thủ công. Không tự click, không gán URL đích giả.
+- BẢO TOÀN: không sửa Touch Backend, HID, automation, observer, scroll, claim flow, giao diện hoặc workflow. Không thay đổi giới hạn 40 nhiệm vụ và một event capture.
+- NOT TESTED: Swift compile, GitHub Actions, cài đặt và DOM runtime trên iPhone. Chưa có bằng chứng thực tế xác nhận các nút nào sẽ xuất hiện trong capture mới.
+- NEXT: người dùng tự chạy workflow, cài bản mới, mở danh sách nhiệm vụ và bấm capture một lần; gửi JSON để đối chiếu control và href.
