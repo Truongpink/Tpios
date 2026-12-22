@@ -1081,7 +1081,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
     private func supportsTimedVisitHandler(for taskName: String) -> Bool {
         let kind = missionKind(for: taskName)
-        return kind == "scroll" || kind == "product" || kind == "video"
+        // Product missions require distinct product-detail visits; never route them
+        // through the generic timed-scroll handler without verified page evidence.
+        return kind == "scroll" || kind == "video"
     }
 
     private func captureLazadaPageURLs(pageURL: String?, navigationURL: String?, hasCheckInCard: Bool,
