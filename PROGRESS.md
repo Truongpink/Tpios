@@ -412,3 +412,11 @@ Never infer build success from a successful source commit. Never infer runtime s
 - BẢO TOÀN: không thay đổi Touch Backend, thao tác chạm, cuộn, điều hướng, automation, claim flow, giới hạn capture hoặc workflow.
 - NOT TESTED: Swift compile, GitHub Actions, cài đặt và runtime iPhone. Ảnh chứng minh giao diện, nhưng không cung cấp DOM/URL runtime của trang Elmich.
 - NEXT: người dùng tự chạy workflow và capture lại trang Elmich; xác nhận screen_type=Gian hàng và store_page xuất hiện.
+
+
+## CP-45 — Sửa lỗi Swift compile do regex escape trong JS string
+
+- VERIFIED: GitHub Actions run #324 (51028018210), step Compile Swift sources, thất bại tại TPIOSCaoXu.swift:3103 với 3 diagnostics `invalid escape sequence in literal` trên `\s`, `\d`, `\s`.
+- ROOT CAUSE: regex JavaScript nằm trong Swift multiline string; backslash của regex chưa được escape theo cú pháp Swift.
+- FIX: escape backslash ở source Swift để nội dung JavaScript runtime vẫn nhận `\s+\d+\s*` như regex dự định. Không thay đổi điều kiện nhận diện trang gian hàng.
+- NOT TESTED: chưa chạy lại Actions theo quy tắc dự án; compile success chưa được xác nhận sau sửa.
