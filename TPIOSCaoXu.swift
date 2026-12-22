@@ -30,7 +30,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private let clearButton = UIButton(type: .system)
     private let resizeHandle = UILabel()
     private let domModeButton = UIButton(type: .system)
-    private let domScopeLabel = UISegmentedControl(items: ["Nhiệm vụ", "DS sản phẩm", "Chi tiết SP", "Tìm kiếm", "Gian hàng"])
+    private let domScopeLabel = UILabel()
     private let domCaptureButton = UIButton(type: .system)
 
     private var taskNames: [String] = []
