@@ -2910,8 +2910,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 // Deliberately never read search.text.
             } else if let scroll = view as? UIScrollView {
                 item["control_type"] = "scroll_view"
-                item["content_size"] = NSCoder.string(for: scroll.contentSize)
-                item["content_offset"] = NSCoder.string(for: scroll.contentOffset)
+                item["content_size"] = NSStringFromCGSize(scroll.contentSize)
+                item["content_offset"] = NSStringFromCGPoint(scroll.contentOffset)
             } else if view is UIButton {
                 item["control_type"] = "button"
             }
