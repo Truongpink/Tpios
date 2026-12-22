@@ -354,3 +354,22 @@ Do not invent a root cause or claim a fix when evidence is insufficient.
 - Verification: source-level exact replacement and post-write retrieval are required; no Swift build, Actions, install or iPhone runtime test was performed.
 - Next evidence: a concise manual capture from the actual product-list and product-detail screens, showing only visible product title, stable product link/identifier (if present), and the actionable card/control relationship. Then implement one verified product visit and return before adding the multi-product loop.
 - Build / Actions / release / install / OTA: NOT RUN. User runs the build workflow manually.
+
+
+## CP-35 — Handoff: replace DOM guessing with physical touch recording (2026-12-22)
+
+### Verified
+- Current repository HEAD/tree: `18c9b0e532491902c4d3909547a9254879bbfd3c`.
+- ECC Shin Universal v1.0 was read before review.
+- TPIOS is an injected dylib running inside the host app process.
+- Existing HID backend emits synthetic DOWN/UP events; it does not record physical finger input.
+- Existing `manualTargetTaps` is a WebView DOM click listener and does not satisfy the new requirement.
+
+### Architecture / risk
+An observer around `UIApplication.sendEvent` is a plausible in-process recorder. It must ignore touches landing on TPIOS overlay windows and avoid recording TPIOS-generated synthetic touches. Target metadata must be limited to the directly touched UIKit view; WebView content may not expose a specific button/product without DOM access.
+
+### Current status
+Research only. No code changed, no build dispatched, no build result claimed, no device test performed. Existing stable Cào Xu behavior remains untouched.
+
+### Next checkpoint
+Add a minimal Start/Stop recorder and export exactly one touch record. Verify with one physical tap in Lazada on the user's iPhone. Only after that evidence exists should the project add multi-step capture or replay. Swipe replay is deferred because the current HID backend has no MOVE phase.
