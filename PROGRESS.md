@@ -285,3 +285,12 @@ Never infer build success from a successful source commit. Never infer runtime s
 - IMPLEMENTED: changed scroll content size/offset serialization to numeric strings; removed two unused local variables reported as warnings.
 - Audited `.github/workflows/build.yml` and `.github/workflows/backup-release.yml`; no workflow configuration defect found, so both remain unchanged.
 - NOT TESTED: post-fix compile/build, artifact, backup release, install or iPhone runtime. No Actions run was started by this repair.
+
+
+## 2026-12-22 — CP-32: Investigate slow macOS runner allocation
+
+- VERIFIED: build workflow has one `macos-latest` job and no concurrency group/matrix fan-out. YAML unchanged.
+- Run #316 (`50974201846`) spent 13m51s between creation and cancellation; #317 (`50976255968`) was queued at the latest API snapshot. Prior runs #313/#307 completed in 5m52s/39s respectively (end-to-end, not isolated queue durations).
+- GitHub staff publicly confirmed macOS capacity peaks are causing longer queues/cancellations; official docs explicitly acknowledge longer macOS startup during high demand. Public status page was green for Actions on Dec 22, but individual runner-label capacity is not shown.
+- Conclusion: GitHub-hosted macOS capacity pressure is the best-supported cause; no evidence of a TPIOS workflow defect. No source/workflow changes; no Actions run was started by this investigation.
+- NOT TESTED: whether run #317 later acquired a runner after the API snapshot; account-wide concurrent usage was not fully visible.
