@@ -316,3 +316,12 @@ Do not add a decision as ACCEPTED merely because an implementation was suggested
 - Keep build and backup workflow YAML unchanged: failure occurred in source compilation, not workflow orchestration.
 - Remove unused `count` and `controls` locals in the no-claim branch to clear two compiler warnings without changing behavior.
 - Post-fix compile remains NOT TESTED; user must manually run the workflow.
+
+
+## TD-032 — macOS hosted runner scheduling delay (2026-12-22)
+
+- Evidence: TPIOS uses one standard `macos-latest` job with no concurrency group or matrix. Run #316 took 13m51s from creation to cancellation; run #317 was queued at the last check. Earlier successful runs varied from 39s to 5m52s end-to-end.
+- GitHub staff (Dec 13, 2026) confirmed elevated macOS demand/capacity peaks cause longer queues and cancellations; official Actions limits documentation independently warns macOS jobs may start more slowly during high demand.
+- Decision: treat runner allocation as hosted infrastructure/capacity, not a source-code or YAML defect. Keep `macos-latest` and Xcode 26.6 selection unchanged; changing to `macos-15` is not guaranteed to bypass shared capacity constraints.
+- Public status page can remain green while a specific macOS runner pool is short; it does not report capacity by label.
+- No workflow/source changes and no dispatch/rerun performed.
