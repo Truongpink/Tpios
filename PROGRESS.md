@@ -420,3 +420,16 @@ Never infer build success from a successful source commit. Never infer runtime s
 - ROOT CAUSE: regex JavaScript nằm trong Swift multiline string; backslash của regex chưa được escape theo cú pháp Swift.
 - FIX: escape backslash ở source Swift để nội dung JavaScript runtime vẫn nhận `\s+\d+\s*` như regex dự định. Không thay đổi điều kiện nhận diện trang gian hàng.
 - NOT TESTED: chưa chạy lại Actions theo quy tắc dự án; compile success chưa được xác nhận sau sửa.
+
+
+## CP-46 — Chẩn đoán có giới hạn cho màn hình Lazada chưa phân loại (2026-12-22)
+
+- Triệu chứng USER-REPORTED: DOM-001 trả về `capture_error` “Không nhận diện chắc chắn loại màn hình Lazada”; không có page metadata hoặc mission data.
+- Root cause: CHƯA ĐỦ BẰNG CHỨNG để kết luận vì payload cũ chỉ trả một chuỗi lỗi khi mọi classifier đều không khớp; nó không ghi lại tín hiệu cấu trúc đã kiểm tra. Không được gán nguyên nhân là selector Lazada thay đổi hoặc WebKit lỗi khi chưa có dữ liệu.
+- IMPLEMENTED: nhánh “Chưa nhận diện” nay trả diagnostic giới hạn gồm URL đã bỏ query/hash, title giới hạn, readyState, viewport, số lượng phần tử theo các selector hiện có, các tín hiệu gian hàng dạng boolean và tối đa 6 phần tử con cấp cao nhất (tag/class/id đã giới hạn độ dài). Không trả body text, HTML, giá trị input, từ khóa tìm kiếm, cookie, storage hay dữ liệu cá nhân.
+- IMPLEMENTED: Swift đính kèm object diagnostic vào cùng event capture_error thay vì loại bỏ nó.
+- Không tự nới classifier, không tự click/scroll/claim; các màn hình chưa xác định vẫn fail closed.
+- Source commit: 5598669ba44c8ebdeeddc6ca8f998369dc2006c1.
+- Nghiên cứu: Apple WKWebView evaluateJavaScript completion handler xác nhận callback phân biệt kết quả và lỗi thực thi; MDN getBoundingClientRect mô tả kích thước/vị trí viewport. Các nguồn này hỗ trợ phân biệt tầng thực thi với tầng DOM nhưng không xác nhận cấu trúc Lazada hiện tại.
+- NOT TESTED: Swift compile, Actions, cài đặt và iPhone runtime. Cần một capture mới trên đúng màn hình lỗi để kết luận classifier signal nào thiếu.
+- Actions không được chạy; người dùng tự chạy workflow.
