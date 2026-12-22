@@ -379,3 +379,13 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Swift compile, GitHub Actions, installation and live Lazada capture on iPhone: NOT TESTED. No workflow was run.
 
 - Follow-up source commit: `f486b061ececdd774f32797169e75376c90f2866` — corrected the store-page condition and re-fetched `main`; source-level check confirms the condition is syntactically clean.
+
+## CP-42 — Ghi toàn bộ nhiệm vụ đã tải trong một bản ghi DOM (2026-12-22)
+
+- VERIFIED từ ba ảnh issue comment #7942549291: danh sách hiển thị 10 nhiệm vụ, được trải trên ba ảnh cuộn của cửa sổ “Nhiệm vụ hôm nay”.
+- VERIFIED từ source trước sửa: DOM capture chỉ lấy tối đa 8 `.mission-item-center` đang nằm trong viewport; do đó có thể bỏ sót thẻ ngoài vùng nhìn thấy.
+- IMPLEMENTED: một lần bấm capture danh sách nhiệm vụ nay truy vấn toàn bộ `.mission-item-center` đã render trong DOM (không yêu cầu đang nằm trong viewport), lọc wrapper lồng, và ghi tối đa 40 thẻ trong cùng một event. Payload thêm `source_url`, `mission_count` và `mission_items_truncated`; từng thẻ giữ text/selector và tối đa 4 control thực tế.
+- IMPLEMENTED: control ghi `href` đã làm sạch nếu chính nó hoặc ancestor anchor có liên kết. `destination_status` phân biệt `href_available_navigation_not_verified` và `requires_user_click_observation`. Không tự bấm nhiệm vụ, không suy đoán đích của handler JavaScript/native.
+- LIMIT: đây là toàn bộ thẻ đã có trong DOM tại thời điểm capture. Không tự cuộn trang, không kích hoạt lazy-load; nếu Lazada chỉ tạo thẻ khi cuộn thì cần capture khác sau khi chúng được tải. Đích thực tế của điều hướng SPA/JavaScript/native chưa được xác minh chỉ từ href.
+- BẢO TOÀN: không sửa touch backend, automation, scroll, claim, observer, giao diện hay workflow. Một bản ghi tổng hợp vẫn là một event DOM.
+- NOT TESTED: Swift compile, Actions, cài đặt, runtime iPhone và đối chiếu JSON DOM thực tế. Người dùng tự chạy workflow; không có Actions nào được dispatch.
