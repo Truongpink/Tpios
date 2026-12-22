@@ -365,3 +365,15 @@ Never infer build success from a successful source commit. Never infer runtime s
 - Native fallback giảm từ 32 xuống tối đa 10 phần tử. Không đọc giá trị input/search; giữ URL đã làm sạch và che email/điện thoại.
 - Source commits: `1b0fb39fa0807b0e90427ebc8f52924b0d589d08`, `c87f10b0c4b220cd1182dd6c4cf8e4a43eaeeebd`.
 - Touch Backend và automation handlers không đổi. Swift build, GitHub Actions, cài đặt và kiểm tra Lazada thực tế: NOT TESTED.
+
+
+## 2026-12-22 — CP-40: Phân loại danh sách gian hàng và nhận diện màn hình native
+
+- VERIFIED: DOM-001 có anchor class `storeCard_15afc178` và URL `/shop/...`; đây là danh sách gian hàng, không phải danh sách sản phẩm.
+- IMPLEMENTED: ưu tiên nhận diện `storeCard_*` / đường dẫn `/shop/` thành `Danh sách gian hàng`, xuất riêng `store_items` (tối đa 5). Không dùng riêng sự hiện diện của ảnh để kết luận là sản phẩm; product links cần class/URL/query evidence rõ hơn và loại trừ shop links.
+- IMPLEMENTED: native capture nhận diện `LAAIOSSearchBar` + placeholder thành `Thanh tìm kiếm native`; dấu hiệu Back được dùng làm tiêu đề ngữ cảnh, không kết luận đây là trang kết quả tìm kiếm. Nhận diện `LALazmallHeaderView` + `Thương Hiệu` thành `Trang thương hiệu LazMall (native)`.
+- IMPLEMENTED: payload DOM chuẩn hóa theo `screen_type`, `page_title`, `mission_items`, `product_items`, `store_items`, `search_fields`, `detail_actions`; các mảng rỗng được bỏ qua. Native output chỉ giữ trường nhận diện có ích, không dump lại danh sách UIKit thô.
+- Bảo toàn: một nút ghi DOM; native cap vẫn tối đa 10 phần tử / 160 view duyệt; không đọc giá trị nhập search; không sửa Touch Backend, touch/swipe, observer hay automation handlers.
+- Source commits: `b26ac96b1c8c463080ba8234154db2a3e90c5e94`, `dd163f5ff24da4009cf7570dfe1ff5a43f77c0b9`, `e2b4908ab3e6c7d9e11a43d8052520e16638f43b`, `d2eb40659c81de1a5a4015d564ef6e7380a530c1`.
+- Source-level checks: store/product predicates separated; broad image-only product heuristic removed; native labels and compact payload present; five-tab selector remains absent.
+- Swift compile, GitHub Actions, installation and live Lazada capture on iPhone: NOT TESTED. No workflow was run.
