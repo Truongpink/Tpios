@@ -417,3 +417,13 @@ Mỗi lần test ghi một mục mới ở phần 5:
 - Assessment: strong evidence points to shared GitHub-hosted macOS ARM64 capacity pressure, not TPIOS Swift source or YAML. No account concurrency saturation is demonstrated by the available run sequence; account-wide usage could not be fully inspected.
 - Decision: do not change `macos-latest`, Xcode selection, workflow structure, or source. Keep the compatible standard runner and avoid speculative label switching; `macos-15` is not a guaranteed workaround and could be capacity constrained too.
 - NOT TESTED: live queue resolution of #317 after the last API snapshot. No workflow dispatch/rerun, build, release or install was performed by this investigation.
+
+
+## 2026-12-22 — CP-33: Tối giản dữ liệu DOM capture
+
+- Source commit: 09d793c1c967c28080bb377480eee6f5008bfc61.
+- Native UIKit capture chỉ lưu tối đa 32 phần tử có chữ/nút/placeholder hữu ích, kèm loại phần tử và class tùy biến gần nhất để truy dấu thành phần; bỏ toàn bộ cây view, wrapper UIKit, frame, alpha, depth, số liệu scroll và thống kê cửa sổ.
+- WebView capture chỉ lấy nhóm dữ liệu theo loại màn hình đã chọn; giới hạn số nhiệm vụ/sản phẩm/nội dung/nút, không ghi cây con, ảnh riêng lẻ, toàn bộ counts hoặc giá trị ô tìm kiếm.
+- JSON giữ một session_id ở cấp sự kiện cùng event_id, captured_at, screen_type và dữ liệu cần thiết. Lỗi chỉ ghi thông báo ngắn, không đính kèm discovery dump.
+- Bảo vệ dữ liệu nhập: không đọc UITextField.text, UISearchBar.text hoặc input.value; URL bỏ query/hash; email/điện thoại được che.
+- Không thay đổi automation, task handlers, tap/scroll/navigation/claim. Không chạy Actions/build/install/device test; user tự chạy workflow.
