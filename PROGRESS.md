@@ -401,3 +401,14 @@ Never infer build success from a successful source commit. Never infer runtime s
 - BẢO TOÀN: không sửa Touch Backend, HID, automation, observer, scroll, claim flow, giao diện hoặc workflow. Không thay đổi giới hạn 40 nhiệm vụ và một event capture.
 - NOT TESTED: Swift compile, GitHub Actions, cài đặt và DOM runtime trên iPhone. Chưa có bằng chứng thực tế xác nhận các nút nào sẽ xuất hiện trong capture mới.
 - NEXT: người dùng tự chạy workflow, cài bản mới, mở danh sách nhiệm vụ và bấm capture một lần; gửi JSON để đối chiếu control và href.
+
+
+## CP-44 — Nhận diện trang gian hàng từ header thực tế
+
+- VERIFIED: comment 7943641177 là ảnh chụp trang Elmich Vietnam; giao diện thể hiện ô “Tìm trong cửa hàng”, nhãn “Gian hàng chính hãng”, nút “Theo Dõi” và thông tin “Cửa hàng 5 năm”.
+- VERIFIED: classifier cũ chỉ nhận diện trang gian hàng bằng pathname /shop/ hoặc các class shop/seller/store-name. Khi trang dùng route khác và class header không khớp, màn hình rơi vào “Chưa nhận diện”.
+- IMPLEMENTED: thêm fallback có điều kiện chặt: phải có ô tìm kiếm với placeholder “Tìm trong cửa hàng” và ít nhất 2/3 tín hiệu header (Gian hàng chính hãng, Theo Dõi, Cửa hàng N năm). Không dùng riêng chữ “Theo dõi” để phân loại.
+- IMPLEMENTED: khi nhận diện trang gian hàng, payload chỉ thêm store_page.url và recognition_evidence; không dump body text, không thu thập danh sách sản phẩm hoặc controls toàn trang.
+- BẢO TOÀN: không thay đổi Touch Backend, thao tác chạm, cuộn, điều hướng, automation, claim flow, giới hạn capture hoặc workflow.
+- NOT TESTED: Swift compile, GitHub Actions, cài đặt và runtime iPhone. Ảnh chứng minh giao diện, nhưng không cung cấp DOM/URL runtime của trang Elmich.
+- NEXT: người dùng tự chạy workflow và capture lại trang Elmich; xác nhận screen_type=Gian hàng và store_page xuất hiện.
