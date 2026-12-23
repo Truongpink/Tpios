@@ -71,12 +71,31 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private var observerTimer: DispatchSourceTimer?
     private var didLogObserverDiagnostics = false
     private var automationEnabled = false
-    private enum AutomationPhase { case selecting, waitingForPage, scrolling, returning }
+    private enum AutomationPhase { case selecting, waitingForPage, scrolling, browsingItems, returning }
+    private enum ItemBrowseStep { case onList, enteringDetail, onDetail, returningToList }
     private var automationPhase: AutomationPhase = .selecting
     private var automationTaskIndex: Int?
     private var automationStartedAt: Date?
     private var automationEnteredTaskPage = false
     private var automationDuration: TimeInterval = 15
+    private var activeTaskKind = "other"
+    private var browseStep: ItemBrowseStep = .onList
+    private var browseTargetCount = 1
+    private var browseVisitedKeys = Set<String>()
+    private var browseVisitedCount = 0
+    private var browseStepStartedAt: Date?
+    private var browseListURL: String?
+    private var browseIsStoreTask = false
+    private var browseListScrollAttempts = 0
+    private var browseRewardReadySeen = false
+    private var browseLastTapAt: Date?
+    private var browseMissCount = 0
+    private var waitingForPageNotBefore: Date?
+    private var returnBackHops = 0
+    private var lastNativeScrollAt: Date?
+    private var lastNativeBackAt: Date?
+    private var lastNativePopupDismissAt: Date?
+    private var lastTaskScrollTickAt: Date?
     private var attemptedTaskIndices = Set<Int>()
     private var automationScanCursor = 0
     private var lastAutomationLogIndex: Int?
@@ -460,8 +479,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private func isImportantLogMessage(_ message: String) -> Bool {
         let value = message.lowercased()
         let importantPrefixes = [
-            "điểm danh:", "nhận xu", "nút nhận", "đã chạm hid nút nhận",
-            "quét nút nhận", "giao diện báo hoàn thành", "lazada hiển thị trạng thái hoàn thành"
+            "bắt đầu", "điểm danh:", "nhận xu", "nút nhận", "đã chạm hid nút nhận",
+            "đã chạm hid nút ok", "quét nút nhận", "giao diện báo hoàn thành",
+            "lazada hiển thị trạng thái hoàn thành", "sản phẩm ", "gian hàng ",
+            "tìm kiếm", "lướt ", "đã mở ", "kiếm thêm:", "popup:", "native:",
+            "phục hồi:", "đồng bộ", "đã xác nhận", "chưa xác nhận"
         ]
         if importantPrefixes.contains(where: { value.hasPrefix($0) }) { return true }
 
@@ -526,7 +548,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         lastMissionScrollSignature = nil
         automationScanCursor = 0
         resetAutomationPosition()
-        missionEntryNotBefore = Date().addingTimeInterval(2)
+        missionEntryNotBefore = Date().addingTimeInterval(1.5)
         lastCheckInTapURL = nil
         checkInTapStartedAt = nil
         lastAutomationLogIndex = nil
@@ -545,18 +567,41 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         refresh()
     }
 
+    private func resetBrowseState() {
+        browseStep = .onList
+        browseTargetCount = 1
+        browseVisitedKeys.removeAll()
+        browseVisitedCount = 0
+        browseStepStartedAt = nil
+        browseListURL = nil
+        browseIsStoreTask = false
+        browseListScrollAttempts = 0
+        browseRewardReadySeen = false
+        browseLastTapAt = nil
+        browseMissCount = 0
+        waitingForPageNotBefore = nil
+        returnBackHops = 0
+        lastNativeScrollAt = nil
+        lastNativeBackAt = nil
+        lastNativePopupDismissAt = nil
+        lastTaskScrollTickAt = nil
+    }
+
     private func resetAutomationPosition() {
         automationPhase = .selecting
         automationTaskIndex = nil
         automationStartedAt = nil
+        automationEnteredTaskPage = false
+        activeTaskKind = "other"
         nativeAutomationScrollView = nil
+        resetBrowseState()
     }
 
     private func startObserver() {
         stopObserver()
         guard !domCaptureModeEnabled else { return }
         let timer = DispatchSource.makeTimerSource(queue: .main)
-        timer.schedule(deadline: .now(), repeating: 2.0, leeway: .milliseconds(250))
+        timer.schedule(deadline: .now(), repeating: 1.5, leeway: .milliseconds(200))
         timer.setEventHandler { [weak self] in self?.observeVisibleTasks() }
         observerTimer = timer
         timer.resume()
@@ -580,17 +625,14 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
         let bundleID = Bundle.main.bundleIdentifier ?? "unknown"
         let isLazadaProcess = bundleID.lowercased().contains("lazada")
-        let webViews = findWebViews(in: root)
-        let lazadaWebView = webViews.first {
-            $0.window != nil && !$0.isHidden && $0.alpha > 0.01 &&
-            ($0.url?.host?.lowercased().contains("lazada") == true)
-        }
+        let topRoot = topmostContentView() ?? root
+        let lazadaWebView = topmostLazadaWebView(in: topRoot)
         let pageURL = lazadaWebView.flatMap { sanitizedPageURL($0.url) }
         let isLazadaTarget = isLazadaProcess || lazadaWebView != nil
 
         var lines: [String] = []
         if isLazadaProcess {
-            let snapshot = nativeVisibleLines(in: root)
+            let snapshot = nativeVisibleLines(in: topRoot)
             lines = snapshot.lines
         }
 
@@ -603,10 +645,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         guard isLazadaTarget else { return }
 
         guard let webView = lazadaWebView else {
-            processObservedLines(lines, pageURL: pageURL)
+            if automationTaskIndex == nil {
+                processObservedLines(lines, pageURL: pageURL)
+            }
             if isLazadaProcess {
-                // Không đưa dump giao diện native vào log người dùng.
-                driveNativeAutomation(in: root)
+                driveNativeAutomation(in: topRoot)
             }
             return
         }
@@ -666,8 +709,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             });
           const missionTitle = card => {
             const raw = (card.innerText || card.textContent || '').replace(/\\s+/g, ' ').trim();
-            return raw.replace(/\\b\\d+\\s*\\/\\s*\\d+\\b[\\s\\S]*$/, '')
-              .replace(/\\b(làm ngay|thực hiện|đi ngay|xem ngay|bắt đầu|tham gia|tìm kiếm)\\b/gi, ' ')
+            return raw.replace(/(?:^|\\s)\\d+\\s*\\/\\s*\\d+(?:\\s|$)[\\s\\S]*$/, '')
+              .replace(/(?:^|\\s)(?:làm ngay|thực hiện|đi ngay|xem ngay|bắt đầu|tham gia|tìm kiếm|nhận)(?=\\s|$)/gi, ' ')
               .replace(/\\s+/g, ' ').trim();
           };
           const missionTitles = missionCards.map(missionTitle)
@@ -794,16 +837,37 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             checkInEntryPoint: (() => {
               const all = Array.from(document.querySelectorAll('#lazcoins-check-in-button'));
               const matches = all.filter(visible);
-              if (matches.length !== 1) return {
-                count: matches.length,
+              if (matches.length === 1) {
+                const button = matches[0], r = button.getBoundingClientRect();
+                const x = r.left + r.width / 2, y = r.top + r.height / 2;
+                const hit = document.elementFromPoint(x, y);
+                return {count: 1, totalCount: all.length, x: x, y: y,
+                  tag: button.tagName.toLowerCase(), hitTag: hit ? hit.tagName.toLowerCase() : ''};
+              }
+              if (matches.length > 1) {
+                return {count: matches.length, totalCount: all.length, reason: 'multiple_visible'};
+              }
+              const fallback = Array.from(document.querySelectorAll('button,a,[role="button"],[class*="btn"],[class*="button"]'))
+                .filter(e => {
+                  if (!visible(e)) return false;
+                  const r = e.getBoundingClientRect();
+                  if (r.top < 60 || r.top > innerHeight * 0.7 || r.width < 60 || r.height < 24) return false;
+                  const t = normTap(e.innerText || e.textContent || e.getAttribute('aria-label'));
+                  return t === 'điểm danh' || t === 'điểm danh ngay' || /^nhận\\s+\\d[\\d.,]*$/.test(t);
+                })
+                .filter(e => !e.closest('.mission-item-center,li.mission-item-wrapper'));
+              if (fallback.length === 1) {
+                const button = fallback[0], r = button.getBoundingClientRect();
+                const x = r.left + r.width / 2, y = r.top + r.height / 2;
+                const hit = document.elementFromPoint(x, y);
+                return {count: 1, totalCount: 1, x: x, y: y, fallback: true,
+                  tag: button.tagName.toLowerCase(), hitTag: hit ? hit.tagName.toLowerCase() : ''};
+              }
+              return {
+                count: 0,
                 totalCount: all.length,
-                reason: matches.length > 1 ? 'multiple_visible' : (all.length ? 'present_but_hidden' : 'selector_absent')
+                reason: all.length ? 'present_but_hidden' : 'selector_absent'
               };
-              const button = matches[0], r = button.getBoundingClientRect();
-              const x = r.left + r.width / 2, y = r.top + r.height / 2;
-              const hit = document.elementFromPoint(x, y);
-              return {count: 1, totalCount: all.length, x: x, y: y,
-                tag: button.tagName.toLowerCase(), hitTag: hit ? hit.tagName.toLowerCase() : ''};
             })(),
             hasCheckInCard: (() => {
               const bodyText = document.body ? document.body.innerText : '';
@@ -811,30 +875,58 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 (/điểm danh/i.test(bodyText) && /nhận xu/i.test(bodyText));
             })(),
             voucherPopup: (() => {
-              const heading = Array.from(document.querySelectorAll('body *'))
-                .filter(visible)
-                .filter(e => {
-                  const t = normTap(e.innerText || e.textContent);
-                  return t === 'exclusive voucher' || (t.includes('exclusive voucher') && t.length < 100);
-                })
-                .sort((a,b) => (a.innerText || a.textContent || '').length - (b.innerText || b.textContent || '').length)[0];
+              const popupMatchers = [
+                {key:'exclusive-voucher', test: t => t === 'exclusive voucher' || (t.includes('exclusive voucher') && t.length < 100)},
+                {key:'surprise-offer', test: t => t.includes('ưu đãi bất ngờ') && t.length < 100},
+                {key:'widget-reward', test: t => t.includes('bạn đã nhận được') && t.includes('widget') && t.length < 120},
+                {key:'widget-promo', test: t => t.includes('truy cập xu qua widget') && t.length < 120},
+                {key:'checkin-notify', test: t => (t.includes('nhận thông báo điểm danh') || t.includes('đăng ký là tiết kiệm thêm')) && t.length < 120},
+                {key:'upsize-promo', test: t => t.includes('nhận ưu đãi xu x1.2') && t.length < 120},
+                {key:'lazaffiliates-modal', test: t => t.includes('kiếm tiền không giới hạn') && t.length < 120},
+                {key:'review-prompt', test: t => t.includes('đưa ra đánh giá để nhận') && t.length < 120}
+              ];
+              let matchedKey = '';
+              let heading = null;
+              const candidates = Array.from(document.querySelectorAll('body *')).filter(visible);
+              for (const m of popupMatchers) {
+                const found = candidates
+                  .filter(e => m.test(normTap(e.innerText || e.textContent)))
+                  .sort((a,b) => (a.innerText || a.textContent || '').length - (b.innerText || b.textContent || '').length)[0];
+                if (found) {
+                  heading = found;
+                  matchedKey = m.key;
+                  break;
+                }
+              }
               if (!heading) return {status:'none'};
               let root = heading.parentElement || heading;
-              for (let depth = 0; depth < 8 && root.parentElement; depth++) {
+              for (let depth = 0; depth < 9 && root.parentElement; depth++) {
+                const rootText = normTap(root.innerText || root.textContent || '');
+                if (rootText.includes('nhiệm vụ hôm nay') || root.querySelector('.mission-item-center')) {
+                  return {status:'none'};
+                }
                 const marker = (root.getAttribute('role') || '').toLowerCase() === 'dialog' ||
                   root.getAttribute('aria-modal') === 'true' ||
-                  /modal|popup|voucher|overlay/i.test(String(root.className || '') + ' ' + (root.id || ''));
-                if (marker) break;
+                  /modal|popup|voucher|overlay|dialog|sheet|drawer/i.test(String(root.className || '') + ' ' + (root.id || ''));
+                if (marker && root.getBoundingClientRect().height > 80) break;
                 root = root.parentElement;
               }
+              const rootTextCheck = normTap(root.innerText || root.textContent || '');
+              if (rootTextCheck.includes('nhiệm vụ hôm nay') || root.querySelector('.mission-item-center')) {
+                return {status:'none'};
+              }
               const controls = Array.from(root.querySelectorAll(
-                'button,[role="button"],[aria-label],[title],[onclick],a,[class*="close"],[class*="dismiss"],[id*="close"],[id*="dismiss"]'
+                'button,[role="button"],[aria-label],[title],[onclick],a,[class*="close"],[class*="dismiss"],[id*="close"],[id*="dismiss"],img,svg,div,span'
               )).filter(visible);
               const closes = controls.filter(e => {
+                const r = e.getBoundingClientRect();
+                if (r.width > 120 || r.height > 80 || r.width < 12 || r.height < 12) return false;
                 const label = normTap(e.innerText || e.textContent || e.getAttribute('aria-label') || e.getAttribute('title'));
                 const marker = String(e.className || '') + ' ' + (e.id || '');
-                return /^(x|×|✕|✖|close|dismiss|đóng|đóng lại)$/.test(label) ||
-                  /close|dismiss/i.test(marker);
+                if (/^(x|×|✕|✖|close|dismiss|đóng|đóng lại)$/.test(label)) return true;
+                if (matchedKey === 'review-prompt' && /^không$/.test(label)) return true;
+                if (/close|dismiss/i.test(marker) && r.width <= 72 && r.height <= 72) return true;
+                return false;
               }).map(e => {
                 const r = e.getBoundingClientRect();
                 return {x:r.left+r.width/2,y:r.top+r.height/2,area:r.width*r.height};
@@ -842,10 +934,24 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 .sort((a,b) => a.area - b.area);
               const unique = [];
               for (const point of closes) {
-                if (!unique.some(p => Math.abs(p.x-point.x) < 4 && Math.abs(p.y-point.y) < 4)) unique.push(point);
+                if (!unique.some(p => Math.abs(p.x-point.x) < 6 && Math.abs(p.y-point.y) < 6)) unique.push(point);
               }
-              if (unique.length !== 1) return {status:unique.length ? 'ambiguous_close' : 'close_not_found'};
-              return {status:'ready',x:unique[0].x,y:unique[0].y,signature:'exclusive-voucher'};
+              if (unique.length !== 1) {
+                return {status:unique.length ? 'ambiguous_close' : 'close_not_found', signature:matchedKey};
+              }
+              return {status:'ready',x:unique[0].x,y:unique[0].y,signature:matchedKey};
+            })(),
+            rewardBubbleReady: (() => {
+              const els = Array.from(document.querySelectorAll('body *')).filter(e => {
+                if (!visible(e)) return false;
+                const t = normTap(e.innerText || e.textContent || '');
+                if (!t || t.length > 90) return false;
+                if (t.includes('nhiệm vụ hoàn thành') || t.includes('reward claimed')) return true;
+                if (/\\d+\\s*xu/.test(t) && /(?:^|\\s)nhận(?:\\s|$)/.test(t) && e.getBoundingClientRect().height <= 90) return true;
+                if (/lướt\\s*&\\s*nhận\\s*0\\s*s/.test(t)) return true;
+                return false;
+              });
+              return els.length > 0;
             })(),
             hasMissionsPage: Array.from(document.querySelectorAll('.mission-item-center')).some(visible),
             hasOpenMissionsControl: missionEntryPoint.count === 1,
@@ -921,48 +1027,57 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         }
                     }
                 }
-                self.captureLazadaPageURLs(
-                    pageURL: pageURL,
-                    navigationURL: webView.url?.absoluteString,
-                    hasCheckInCard: hasCheckInCard,
-                    hasMissionsPage: hasMissionsPage,
-                    hasOpenMissionsControl: hasOpenMissionsControl
-                )
+                let onMissionFlowIdle = self.automationTaskIndex == nil || self.automationPhase == .selecting
+                if onMissionFlowIdle {
+                    self.captureLazadaPageURLs(
+                        pageURL: pageURL,
+                        navigationURL: webView.url?.absoluteString,
+                        hasCheckInCard: hasCheckInCard,
+                        hasMissionsPage: hasMissionsPage,
+                        hasOpenMissionsControl: hasOpenMissionsControl
+                    )
+                }
                 if hasMissionsPage {
                     self.syncMissionTasks(payload["missionTitles"] as? [String] ?? [])
                 }
-                self.tapCheckInIfNeeded(
-                    in: webView,
-                    pageURL: pageURL,
-                    hasCheckInCard: hasCheckInCard,
-                    entryPoint: payload["checkInEntryPoint"] as? [String: Any]
-                )
-                self.tapMissionEntryIfNeeded(
-                    in: webView,
-                    pageURL: pageURL,
-                    hasMissionsPage: hasMissionsPage,
-                    hasCheckInCard: hasCheckInCard,
-                    hasOpenMissionsControl: hasOpenMissionsControl,
-                    entryPoint: payload["missionEntryPoint"] as? [String: Any]
-                )
+                if onMissionFlowIdle {
+                    self.tapCheckInIfNeeded(
+                        in: webView,
+                        pageURL: pageURL,
+                        hasCheckInCard: hasCheckInCard,
+                        entryPoint: payload["checkInEntryPoint"] as? [String: Any]
+                    )
+                    self.tapMissionEntryIfNeeded(
+                        in: webView,
+                        pageURL: pageURL,
+                        hasMissionsPage: hasMissionsPage,
+                        hasCheckInCard: hasCheckInCard,
+                        hasOpenMissionsControl: hasOpenMissionsControl,
+                        entryPoint: payload["missionEntryPoint"] as? [String: Any]
+                    )
+                }
+                if (self.automationPhase == .scrolling || self.automationPhase == .browsingItems),
+                   payload["rewardBubbleReady"] as? Bool == true {
+                    self.browseRewardReadySeen = true
+                }
             } else if let webLines = result as? [String] {
                 lines.append(contentsOf: webLines)
                 self.visibleWebMissionTitles = []
             }
-            self.processObservedLines(
-                lines,
-                pageURL: pageURL,
-                authoritativeMissionTitles: hasMissionsPage ? self.visibleWebMissionTitles : nil
-            )
+            if hasMissionsPage || self.automationTaskIndex == nil {
+                self.processObservedLines(
+                    lines,
+                    pageURL: pageURL,
+                    authoritativeMissionTitles: hasMissionsPage ? self.visibleWebMissionTitles : nil
+                )
+            }
             self.driveAutomation(in: webView)
         }
     }
 
     private func abandonCurrentTaskAndContinue(_ reason: String) {
         guard let index = automationTaskIndex, taskNames.indices.contains(index) else {
-            automationPhase = .selecting
-            automationStartedAt = nil
-            automationTaskIndex = nil
+            resetAutomationPosition()
             lastAutomationLogIndex = nil
             appendLog(reason + " · tiếp tục quét danh sách")
             return
@@ -970,10 +1085,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         let name = taskNames[index]
         attemptedTaskIndices.insert(index)
         automationScanCursor = (index + 1) % max(1, taskNames.count)
-        automationTaskIndex = nil
-        automationStartedAt = nil
-        automationEnteredTaskPage = false
-        automationPhase = .selecting
+        resetAutomationPosition()
         lastAutomationLogIndex = nil
         lastClaimScanSignature = nil
         recoveryNavigationAttempts = 0
@@ -1029,19 +1141,20 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
             lastVoucherPopupLogSignature = nil
             return false
         }
-        guard automationEnabled else { return true }
-        let signature = "exclusive-voucher-\(status)"
+        guard automationEnabled else { return false }
+        let popupKey = popup["signature"] as? String ?? "popup"
+        let signature = "\(popupKey)-\(status)"
         if status != "ready" {
             if lastVoucherPopupLogSignature != signature {
                 lastVoucherPopupLogSignature = signature
                 appendLog(status == "ambiguous_close"
-                    ? "Popup: không xác định duy nhất nút X"
-                    : "Popup: không tìm thấy nút X")
+                    ? "Popup (\(popupKey)): không xác định duy nhất nút đóng; tiếp tục chờ an toàn"
+                    : "Popup (\(popupKey)): chưa thấy nút đóng rõ ràng; tiếp tục chờ an toàn")
             }
-            beginTaskRecovery("Popup không thể đóng an toàn", in: webView)
-            return true
+            // Do not abort active timed/browse tasks just because a promo popup lacks a unique close button.
+            return false
         }
-        if let last = lastVoucherPopupAttemptAt, Date().timeIntervalSince(last) < 2.5 { return true }
+        if let last = lastVoucherPopupAttemptAt, Date().timeIntervalSince(last) < 2.2 { return true }
         guard let x = popup["x"] as? Double, let y = popup["y"] as? Double,
               let window = webView.window,
               let hidWindow = TPIOSAutoClickEngine.appWindow(),
@@ -1049,42 +1162,81 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               TPIOSAutoClickEngine.backendAvailable() else {
             if lastVoucherPopupLogSignature != signature + "-hid" {
                 lastVoucherPopupLogSignature = signature + "-hid"
-                appendLog("Popup Exclusive Voucher: HID/WebView chưa sẵn sàng; chưa chạm nút X")
+                appendLog("Popup (\(popupKey)): HID/WebView chưa sẵn sàng; chưa chạm nút đóng")
             }
-            return true
+            return false
         }
         let webPoint = CGPoint(x: x, y: y)
         guard webView.bounds.insetBy(dx: 1, dy: 1).contains(webPoint) else {
-            appendLog("Popup Exclusive Voucher: nút X nằm ngoài WebView; chưa chạm")
-            return true
+            return false
         }
         let windowPoint = webView.convert(webPoint, to: window)
-        guard window.bounds.insetBy(dx: 1, dy: 1).contains(windowPoint) else { return true }
+        guard window.bounds.insetBy(dx: 1, dy: 1).contains(windowPoint) else { return false }
         lastVoucherPopupAttemptAt = Date()
         webView.evaluateJavaScript("window.__tpiAutoTouchUntil = Date.now() + 1500")
         guard TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: true) else {
-            appendLog("Popup Exclusive Voucher: HID DOWN lỗi; chưa đóng được")
-            return true
+            appendLog("Popup (\(popupKey)): HID DOWN lỗi; chưa đóng được")
+            return false
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             let released = TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: false)
             guard let self else { return }
             guard released else {
-                self.appendLog("Popup Exclusive Voucher: HID UP lỗi; tạm dừng automation")
+                self.appendLog("Popup (\(popupKey)): HID UP lỗi; tạm dừng automation")
                 self.automationEnabled = false
                 self.refresh()
                 return
             }
-            self.appendLog("Popup Exclusive Voucher: đã chạm vị trí X; đang chờ xác nhận popup biến mất")
+            if popupKey == "lazaffiliates-modal" && self.automationPhase == .scrolling {
+                // LazAffiliates countdown only starts after closing the registration popup.
+                self.automationStartedAt = Date()
+            }
+            self.appendLog("Popup: đã đóng \(popupKey)")
         }
         return true
     }
 
+    private func foldVietnamese(_ raw: String) -> String {
+        return raw
+            .replacingOccurrences(of: "đ", with: "d")
+            .replacingOccurrences(of: "Đ", with: "D")
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .lowercased()
+    }
+
     private func supportsTimedVisitHandler(for taskName: String) -> Bool {
         let kind = missionKind(for: taskName)
-        // Product missions require distinct product-detail visits; never route them
-        // through the generic timed-scroll handler without verified page evidence.
         return kind == "scroll" || kind == "video"
+    }
+
+    private func supportsAutomation(for taskName: String) -> Bool {
+        let kind = missionKind(for: taskName)
+        return kind == "scroll" || kind == "video" || kind == "product" || kind == "search" || kind == "store"
+    }
+
+    private func targetItemCount(for taskName: String, kind: String) -> Int {
+        let text = foldVietnamese(taskName)
+        let pattern = #"(\d{1,2})\s*(?:san pham|deals?|gian hang|cua hang|thuong hieu|items?|stores?|brands?)"#
+        if let range = text.range(of: pattern, options: .regularExpression) {
+            let digits = text[range].prefix { $0.isNumber }
+            if let value = Int(digits), value >= 1, value <= 10 { return value }
+        }
+        if text.contains("two deals") || text.contains("two items") { return 2 }
+        if text.contains("three deals") || text.contains("three stores") || text.contains("three items") { return 3 }
+        if text.contains("four deals") || text.contains("four items") { return 4 }
+        return kind == "store" ? 3 : 2
+    }
+
+    private func recommendedVisitDuration(for taskName: String, detail: String) -> TimeInterval {
+        let combined = taskName + " " + detail
+        if let required = secondsRequired(in: combined) {
+            return min(180, max(10, required + 4))
+        }
+        let text = foldVietnamese(combined)
+        if text.contains("sieu tiet kiem") || text.contains("lazaffiliates") {
+            return 19
+        }
+        return 14
     }
 
     private func captureLazadaPageURLs(pageURL: String?, navigationURL: String?, hasCheckInCard: Bool,
@@ -1218,44 +1370,43 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
         if lastMissionEntryTapURL == pageURL {
             let elapsed = missionEntryTapStartedAt.map { Date().timeIntervalSince($0) } ?? 0
-            guard elapsed >= 20 else { return }
-            guard missionEntryTapAttempts < 3 else {
+            guard elapsed >= 6 else { return }
+            guard missionEntryTapAttempts < 4 else {
                 if !missionEntryTapFailureLogged {
                     missionEntryTapFailureLogged = true
-                    appendLog("Kiếm thêm: chưa xác nhận được danh sách sau 3 lần mở; dừng thử")
+                    appendLog("Kiếm thêm: chưa xác nhận được danh sách sau 4 lần mở; dừng thử")
                 }
                 return
             }
-            appendLog("Kiếm thêm: lần mở trước chưa thành công; thử lại lần \(missionEntryTapAttempts + 1)/3")
+            appendLog("Kiếm thêm: lần mở trước chưa thành công; thử lại lần \(missionEntryTapAttempts + 1)/4")
         } else {
             missionEntryTapAttempts = 0
             missionEntryTapFailureLogged = false
         }
 
-        // URL danh sách chỉ được thử một lần trong mỗi lần mở trang Điểm danh.
-        // Nếu route cũ không tái tạo được DOM nhiệm vụ, chuyển sang control hiện tại
-        // thay vì tải lặp cùng một URL SPA đã lỗi thời.
-        let mayUseSavedMissionURL = missionEntryTapAttempts == 0
-        if mayUseSavedMissionURL,
-           let listURL = validatedLazadaNavigationURL(missionsPageNavigationURL),
-           validatedLazadaNavigationURL(webView.url?.absoluteString)?.absoluteString != listURL.absoluteString {
-            lastMissionEntryTapURL = pageURL
-            missionEntryTapStartedAt = Date()
-            missionEntryTapAttempts += 1
-            appendLog("Kiếm thêm: thử URL danh sách đã xác nhận một lần")
-            webView.load(URLRequest(url: listURL))
-            return
-        }
+        // Ưu tiên bấm trực tiếp nút "Kiếm thêm" đang hiển thị trên trang Xu thay vì tải URL cũ.
+        if !(hasOpenMissionsControl && (entryPoint?["count"] as? Int) == 1) {
+            if missionEntryTapAttempts == 0,
+               let listURL = validatedLazadaNavigationURL(missionsPageNavigationURL),
+               validatedLazadaNavigationURL(webView.url?.absoluteString)?.absoluteString != listURL.absoluteString {
+                lastMissionEntryTapURL = pageURL
+                missionEntryTapStartedAt = Date()
+                missionEntryTapAttempts += 1
+                appendLog("Kiếm thêm: không thấy nút; thử URL danh sách đã xác nhận")
+                webView.load(URLRequest(url: listURL))
+                return
+            }
 
-        if mayUseSavedMissionURL,
-           let listURL = missionsPageURL.flatMap(URL.init(string:)),
-           sanitizedPageURL(listURL) != nil, sanitizedPageURL(listURL) != pageURL {
-            lastMissionEntryTapURL = pageURL
-            missionEntryTapStartedAt = Date()
-            missionEntryTapAttempts += 1
-            appendLog("Kiếm thêm: thử URL danh sách cũ đã xác nhận một lần")
-            webView.load(URLRequest(url: listURL))
-            return
+            if missionEntryTapAttempts == 0,
+               let listURL = missionsPageURL.flatMap(URL.init(string:)),
+               sanitizedPageURL(listURL) != nil, sanitizedPageURL(listURL) != pageURL {
+                lastMissionEntryTapURL = pageURL
+                missionEntryTapStartedAt = Date()
+                missionEntryTapAttempts += 1
+                appendLog("Kiếm thêm: không thấy nút; thử URL danh sách cũ đã xác nhận")
+                webView.load(URLRequest(url: listURL))
+                return
+            }
         }
 
         guard hasOpenMissionsControl, let entryPoint,
@@ -1303,7 +1454,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
           }
           if(targets.length!==1)return {ready:false,count:targets.length};
           const target=targets[0], rect=target.getBoundingClientRect();
-          const points=[0.90,0.82,0.72,0.62].map(f=>({x:rect.left+rect.width*f,y:rect.top+rect.height/2}));
+          const points=[0.90,0.82,0.72,0.62,0.50].map(f=>({x:rect.left+rect.width*f,y:rect.top+rect.height/2}));
           for(const point of points){
             if(point.x<0||point.y<0||point.x>=innerWidth||point.y>=innerHeight)continue;
             const hit=document.elementFromPoint(point.x,point.y);
@@ -1358,33 +1509,45 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     self?.appendLog("Kiếm thêm: HID UP lỗi; đã dừng để tránh kẹt touch")
                     return
                 }
-                self.appendLog("Kiếm thêm: đã gửi HID UP vào control (\(target)); chờ DOM xác nhận .mission-item-center")
+                self.appendLog("Kiếm thêm: đã gửi HID UP vào control (\(target)); chờ danh sách nhiệm vụ")
             }
         }
     }
 
     private func missionKind(for raw: String) -> String {
-        let text = raw.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current).lowercased()
-        if text.contains("tim '") || text.contains("tim kiem") || text.contains("tim \"") { return "search" }
-        if text.contains("choi ") || text.contains("vao game") || text.contains("tro choi") || text.contains("mini game") { return "game" }
+        let text = foldVietnamese(raw)
+        if text.contains("thong bao") || text.contains("nhac toi") { return "notification" }
+        if text.contains("widget") { return "widget" }
+        if text.contains("tim '") || text.contains("tim kiem") || text.contains("tim \"") || text.contains("search '") { return "search" }
+        if text.contains("gian hang") || text.contains("cua hang") || text.contains("lazcoins x brands") { return "store" }
+        // Check timed-visit / video / game-timer missions BEFORE product because titles like
+        // "Lướt xem sản phẩm mới trong 10 giây" contain both "xem" and "san pham".
+        if text.contains("luot") || text.contains("sieu tiet kiem") || text.contains("lazaffiliates") ||
+           text.contains("new assortment") || text.contains("thu thach dang nhap") ||
+           text.contains("dailyrewards") || text.contains("daily rewards") ||
+           text.contains("gogomatch") || text.contains("merge boss") ||
+           text.contains("xem trang") || text.contains("ghe tham") || text.contains("visit") ||
+           (text.contains("trong ") && secondsRequired(in: raw) != nil) {
+            return "scroll"
+        }
         if text.contains("video") || text.contains("livestream") || text.contains("live stream") { return "video" }
-        if text.contains("thong bao") { return "notification" }
         if text.contains("view any") || (text.contains("tim san pham") && text.contains("deals")) ||
-           (text.contains("xem") && text.contains("san pham")) { return "product" }
-        if text.contains("luot") || text.contains("ghe tham") || text.contains("visit") ||
-           text.contains("xem trang") || text.contains("thu thach dang nhap") { return "scroll" }
+           (text.contains("xem") && text.contains("san pham")) {
+            return "product"
+        }
+        if text.contains("choi ") || text.contains("vao game") || text.contains("tro choi") || text.contains("mini game") {
+            return "scroll"
+        }
         return "other"
     }
 
     private func syncMissionTasks(_ rawNames: [String]) {
         var names = collectedMissionNames
-        var seen = Set(collectedMissionNames.map {
-            normalizedTaskText($0).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-        })
+        var seen = Set(collectedMissionNames.map { foldVietnamese(normalizedTaskText($0)) })
         for raw in rawNames {
             let name = normalizedTaskText(raw)
             guard isValidMissionCardTitle(name) else { continue }
-            let key = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            let key = foldVietnamese(name)
             if seen.insert(key).inserted { names.append(name) }
         }
 
@@ -1418,46 +1581,42 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         guard !names.isEmpty else { return }
         var old: [String: (Bool, String, String, Bool)] = [:]
         for (index, name) in taskNames.enumerated() {
-            let key = normalizedTaskText(name).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            let key = foldVietnamese(normalizedTaskText(name))
             old[key] = (completedTasks.indices.contains(index) ? completedTasks[index] : false,
                         taskDetails.indices.contains(index) ? taskDetails[index] : "",
                         taskURLs.indices.contains(index) ? taskURLs[index] : "",
                         attemptedTaskIndices.contains(index))
         }
-        let previousKeys = Set(taskNames.map {
-            normalizedTaskText($0).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-        })
+        let previousKeys = Set(taskNames.map { foldVietnamese(normalizedTaskText($0)) })
         let changed = names != taskNames
         collectedMissionNames = names
         taskNames = names
         completedTasks = names.map { name in
-            let key = normalizedTaskText(name).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-            return old[key]?.0 ?? false
+            old[foldVietnamese(normalizedTaskText(name))]?.0 ?? false
         }
         taskDetails = names.map { name in
-            let key = normalizedTaskText(name).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-            return old[key]?.1 ?? ""
+            old[foldVietnamese(normalizedTaskText(name))]?.1 ?? ""
         }
         taskURLs = names.map { name in
-            let key = normalizedTaskText(name).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-            return old[key]?.2 ?? ""
+            old[foldVietnamese(normalizedTaskText(name))]?.2 ?? ""
         }
         attemptedTaskIndices = Set(names.indices.filter { index in
-            let key = normalizedTaskText(names[index]).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-            return old[key]?.3 ?? false
+            old[foldVietnamese(normalizedTaskText(names[index]))]?.3 ?? false
         })
         hasCurrentMissionSnapshot = true
         if changed {
             automationScanCursor = 0
-            lastAutomationLogIndex = nil
             lastClaimScanSignature = nil
             lastBottomScanSignature = nil
             bottomScanCount = 0
             lastMissionScrollSignature = nil
-            resetAutomationPosition()
+            if automationPhase == .selecting {
+                lastAutomationLogIndex = nil
+                automationTaskIndex = nil
+                automationStartedAt = nil
+            }
             let addedCount = names.filter {
-                let key = normalizedTaskText($0).folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
-                return !previousKeys.contains(key)
+                !previousKeys.contains(foldVietnamese(normalizedTaskText($0)))
             }.count
             appendLog("ĐỒNG BỘ · \(names.count) nhiệm vụ · mới \(addedCount)")
             saveObservedTasks()
@@ -1466,40 +1625,424 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
         }
     }
 
+    private func topmostContentViewController() -> UIViewController? {
+        let windows = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+            .flatMap { $0.windows }
+
+        let appWindow = windows
+            .filter {
+                $0 !== self.window &&
+                !$0.isHidden &&
+                $0.alpha > 0.01 &&
+                $0.windowLevel == .normal &&
+                $0.rootViewController != nil
+            }
+            .sorted {
+                if $0.isKeyWindow != $1.isKeyWindow { return $0.isKeyWindow }
+                return $0.bounds.width * $0.bounds.height > $1.bounds.width * $1.bounds.height
+            }
+            .first
+
+        var current = appWindow?.rootViewController
+        var safety = 0
+        while safety < 16, let vc = current {
+            safety += 1
+            if let presented = vc.presentedViewController, !presented.isBeingDismissed {
+                current = presented
+            } else if let nav = vc as? UINavigationController, let top = nav.topViewController {
+                current = top
+            } else if let tab = vc as? UITabBarController, let selected = tab.selectedViewController {
+                current = selected
+            } else {
+                break
+            }
+        }
+        return current
+    }
+
+    private func topmostContentView() -> UIView? {
+        return topmostContentViewController()?.view
+    }
+
+    private func topmostLazadaWebView(in root: UIView) -> WKWebView? {
+        guard let window = root.window else { return nil }
+        let windowArea = max(1, window.bounds.width * window.bounds.height)
+        let webViews = findWebViews(in: root)
+        var best: (webView: WKWebView, area: CGFloat, order: Int)?
+        for (order, webView) in webViews.enumerated() {
+            guard webView.window === window,
+                  domCaptureIsEffectivelyVisible(webView),
+                  webView.bounds.width > 50,
+                  webView.bounds.height > 50 else { continue }
+            if let host = webView.url?.host?.lowercased(), !host.isEmpty, !host.contains("lazada") {
+                continue
+            }
+            let frame = webView.convert(webView.bounds, to: window)
+            let visible = frame.intersection(window.bounds)
+            let area = max(0, visible.width) * max(0, visible.height)
+            guard area / windowArea >= 0.30 else { continue }
+            if let current = best {
+                if area > current.area + 100 || (abs(area - current.area) <= 100 && order > current.order) {
+                    best = (webView, area, order)
+                }
+            } else {
+                best = (webView, area, order)
+            }
+        }
+        return best?.webView
+    }
+
+    private func navigateBackNatively(in root: UIView, window: UIWindow) -> Bool {
+        if let last = lastNativeBackAt, Date().timeIntervalSince(last) < 1.5 { return true }
+        lastNativeBackAt = Date()
+
+        // Priority 1: tap visible Back button in top-left bar (matches Lazada Search/Store/Detail headers)
+        let topLimit = max(120, window.safeAreaInsets.top + 80)
+        var backButtons: [UIView] = []
+        func collectBack(_ view: UIView) {
+            guard !view.isHidden, view.alpha > 0.01 else { return }
+            let frame = view.convert(view.bounds, to: window)
+            if frame.minY >= -4 && frame.midY <= topLimit && frame.midX <= window.bounds.width * 0.25 &&
+               frame.width >= 20 && frame.width <= 90 && frame.height >= 20 && frame.height <= 90 {
+                let isInteractive = view is UIButton || view is UIControl ||
+                    view.accessibilityTraits.contains(.button) || !(view.gestureRecognizers ?? []).isEmpty
+                if isInteractive {
+                    let meta = foldVietnamese([
+                        (view as? UIButton)?.currentTitle ?? "",
+                        view.accessibilityLabel ?? "",
+                        view.accessibilityIdentifier ?? ""
+                    ].joined(separator: " "))
+                    if meta.contains("back") || meta.contains("quay lai") || meta.contains("tro lai") ||
+                       meta == "<" || meta == "‹" || meta.contains("headerbar_button_back") {
+                        backButtons.append(view)
+                    }
+                }
+            }
+            for child in view.subviews { collectBack(child) }
+        }
+        collectBack(root)
+        if let target = backButtons.first, TPIOSAutoClickEngine.backendAvailable() {
+            let point = target.convert(CGPoint(x: target.bounds.midX, y: target.bounds.midY), to: window)
+            if dispatchSafeHIDTap(at: point, label: "Native Back") {
+                return true
+            }
+        }
+
+        // Priority 2: pop UINavigationController directly if stack has >1 VC
+        if let topVC = topmostContentViewController() {
+            if let nav = topVC.navigationController, nav.viewControllers.count > 1 {
+                nav.popViewController(animated: true)
+                return true
+            }
+            if topVC.presentingViewController != nil {
+                topVC.dismiss(animated: true)
+                return true
+            }
+        }
+
+        // Priority 3: top-left safe-area Back arrow coordinate fallback inside the navigation bar
+        if TPIOSAutoClickEngine.backendAvailable() {
+            let backPoint = CGPoint(x: 24, y: max(44, window.safeAreaInsets.top + 22))
+            if window.bounds.contains(backPoint) {
+                return dispatchSafeHIDTap(at: backPoint, label: "Native Back Bar")
+            }
+        }
+        return false
+    }
+
+    private func dispatchSafeHIDTap(at windowPoint: CGPoint, label: String) -> Bool {
+        guard TPIOSAutoClickEngine.backendAvailable() else { return false }
+        guard TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: true) else {
+            appendLog("\(label): HID DOWN lỗi")
+            return false
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            let released = TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: false)
+            if !released {
+                self?.automationEnabled = false
+                self?.appendLog("\(label): HID UP lỗi; tạm dừng tự động")
+            }
+        }
+        return true
+    }
+
+    private func dismissNativePopupIfNeeded(in root: UIView, window: UIWindow) -> Bool {
+        if let last = lastNativePopupDismissAt, Date().timeIntervalSince(last) < 2.0 { return false }
+        let text = foldVietnamese(nativeText(in: root))
+        let popupTriggers = [
+            "uu dai bat ngo", "exclusive voucher", "ban da nhan duoc", "truy cap xu qua widget",
+            "nhan thong bao diem danh", "dang ky la tiet kiem them", "dua ra danh gia de nhan"
+        ]
+        guard popupTriggers.contains(where: { text.contains($0) }) else { return false }
+        var closeCandidates: [UIView] = []
+        func visit(_ view: UIView) {
+            guard !view.isHidden, view.alpha > 0.01 else { return }
+            let frame = view.convert(view.bounds, to: window)
+            if frame.width >= 18 && frame.width <= 110 && frame.height >= 18 && frame.height <= 70 &&
+               frame.minY > window.safeAreaInsets.top + 50 {
+                let isInteractive = view is UIButton || view is UIControl || view.accessibilityTraits.contains(.button)
+                if isInteractive {
+                    let meta = foldVietnamese([
+                        (view as? UIButton)?.currentTitle ?? "",
+                        view.accessibilityLabel ?? "",
+                        view.accessibilityIdentifier ?? ""
+                    ].joined(separator: " "))
+                    if meta == "x" || meta == "×" || meta == "dong" || meta == "close" ||
+                       meta == "dismiss" || meta == "khong" || meta.contains("close") {
+                        closeCandidates.append(view)
+                    }
+                }
+            }
+            for child in view.subviews { visit(child) }
+        }
+        visit(root)
+        guard let target = closeCandidates.first, TPIOSAutoClickEngine.backendAvailable() else { return false }
+        lastNativePopupDismissAt = Date()
+        let point = target.convert(CGPoint(x: target.bounds.midX, y: target.bounds.midY), to: window)
+        if dispatchSafeHIDTap(at: point, label: "Native Popup Close") {
+            appendLog("Native: đã đóng popup")
+            return true
+        }
+        return false
+    }
+
+    private func findNativeItemCards(in root: UIView, window: UIWindow) -> [(view: UIView, key: String, point: CGPoint)] {
+        let minTop = max(120, window.safeAreaInsets.top + 88)
+        let maxBottom = window.bounds.height - max(40, window.safeAreaInsets.bottom + 36)
+        let screenWidth = window.bounds.width
+        var candidates: [(view: UIView, key: String, point: CGPoint, y: CGFloat, x: CGFloat)] = []
+        let filterWords = ["phu hop nhat", "ban chay", "gia", "cua hang", "loc", "uu dai", "voucher"]
+
+        func visit(_ view: UIView) {
+            guard !view.isHidden, view.alpha > 0.01 else { return }
+            let className = NSStringFromClass(type(of: view))
+            let isCell = view is UICollectionViewCell || view is UITableViewCell ||
+                className.contains("LASearchBaseDxCell") || className.contains("DXScrollerLayoutCell")
+            if isCell {
+                let frame = view.convert(view.bounds, to: window)
+                let visibleFrame = frame.intersection(window.bounds)
+                let isGridCard = frame.width >= screenWidth * 0.28 && frame.width <= screenWidth * 0.58 &&
+                    frame.height >= 135 && frame.height <= 420
+                let isRowCard = frame.width >= screenWidth * 0.72 && frame.height >= 110 && frame.height <= 260
+                if (isGridCard || isRowCard) && visibleFrame.height >= 90 &&
+                   visibleFrame.midY >= minTop && visibleFrame.midY <= maxBottom {
+                    let rawText = normalizedTaskText(nativeText(in: view))
+                    let folded = foldVietnamese(rawText)
+                    let looksLikeFilter = folded.count < 12 && filterWords.contains(where: { folded == $0 })
+                    let hasContent = folded.count >= 8 || rawText.contains("₫") || rawText.contains("đ")
+                    if !looksLikeFilter && hasContent {
+                        let key = String(folded.prefix(70))
+                        let pt = CGPoint(x: visibleFrame.midX, y: visibleFrame.midY)
+                        if !candidates.contains(where: { abs($0.point.x - pt.x) < 20 && abs($0.point.y - pt.y) < 20 }) {
+                            candidates.append((view, key, pt, visibleFrame.minY, visibleFrame.minX))
+                        }
+                        return
+                    }
+                }
+            }
+            for child in view.subviews { visit(child) }
+        }
+        visit(root)
+        candidates.sort {
+            if abs($0.y - $1.y) > 30 { return $0.y < $1.y }
+            return $0.x < $1.x
+        }
+        return candidates.map { ($0.view, $0.key, $0.point) }
+    }
+
     private func driveNativeAutomation(in root: UIView) {
         guard sessionActive, automationEnabled else { return }
         guard let window = root.window else { return }
 
+        // If an active mission was launched from the Xu WebView and pushed a native screen
+        // (such as native Search Results, native Product Detail, native Store, or native LazMall):
+        if let index = automationTaskIndex, taskNames.indices.contains(index),
+           automationPhase != .selecting {
+            let taskName = taskNames[index]
+            let foldedText = foldVietnamese(nativeText(in: root))
+
+            if foldedText.contains("nhiem vu hoan thanh") || foldedText.contains("reward claimed") ||
+               foldedText.contains("luot & nhan 0 s") {
+                browseRewardReadySeen = true
+            }
+
+            if dismissNativePopupIfNeeded(in: root, window: window) { return }
+
+            if automationPhase == .waitingForPage {
+                automationEnteredTaskPage = true
+                if activeTaskKind == "product" || activeTaskKind == "search" || activeTaskKind == "store" {
+                    automationPhase = .browsingItems
+                    browseStep = .onList
+                    browseStepStartedAt = Date()
+                    appendLog("Native: bắt đầu \(activeTaskKind) (xem \(browseTargetCount) mục): \(taskName)")
+                } else {
+                    automationPhase = .scrolling
+                    automationStartedAt = Date()
+                    nativeAutomationScrollView = findScrollableView(in: root)
+                    appendLog("Native: bắt đầu lướt \(Int(automationDuration))s: \(taskName)")
+                }
+                return
+            }
+
+            if automationPhase == .returning {
+                if let last = lastNativeBackAt, Date().timeIntervalSince(last) < 1.8 { return }
+                let popped = navigateBackNatively(in: root, window: window)
+                if !popped {
+                    abandonCurrentTaskAndContinue("Native: không thể quay lại màn hình Xu")
+                }
+                return
+            }
+
+            if automationPhase == .scrolling {
+                if browseRewardReadySeen || (automationStartedAt.map { Date().timeIntervalSince($0) >= automationDuration } ?? false) {
+                    automationPhase = .returning
+                    automationStartedAt = Date()
+                    lastAutomationLogIndex = -4
+                    appendLog("Native: đã hoàn tất lướt; quay về danh sách nhiệm vụ")
+                    _ = navigateBackNatively(in: root, window: window)
+                    return
+                }
+                if let last = lastNativeScrollAt, Date().timeIntervalSince(last) < 2.0 { return }
+                lastNativeScrollAt = Date()
+                if let scrollView = findScrollableView(in: root), scrollView.window === window {
+                    let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height)
+                    let step = max(200, scrollView.bounds.height * 0.55)
+                    let nextY = scrollView.contentOffset.y >= maxY - 10 ? 0 : min(maxY, scrollView.contentOffset.y + step)
+                    scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: nextY), animated: true)
+                }
+                return
+            }
+
+            if automationPhase == .browsingItems {
+                let cards = findNativeItemCards(in: root, window: window)
+                let looksLikeDetail = (foldedText.contains("mua ngay") || foldedText.contains("them vao gio")) ||
+                    (browseIsStoreTask && foldedText.contains("gian hang chinh hang") && foldedText.contains("theo doi"))
+                let looksLikeList = !looksLikeDetail && cards.count >= 2
+
+                switch browseStep {
+                case .onList:
+                    if browseRewardReadySeen || browseVisitedCount >= browseTargetCount {
+                        automationPhase = .returning
+                        automationStartedAt = Date()
+                        lastAutomationLogIndex = -4
+                        appendLog("Native: đã xem \(browseVisitedCount)/\(browseTargetCount); quay về danh sách nhiệm vụ")
+                        _ = navigateBackNatively(in: root, window: window)
+                        return
+                    }
+                    if looksLikeDetail {
+                        browseStep = .onDetail
+                        browseStepStartedAt = Date()
+                        return
+                    }
+                    if let lastTap = browseLastTapAt, Date().timeIntervalSince(lastTap) < 1.5 { return }
+                    if let nextCard = cards.first(where: { !browseVisitedKeys.contains($0.key) }) {
+                        browseVisitedKeys.insert(nextCard.key)
+                        browseLastTapAt = Date()
+                        browseStep = .enteringDetail
+                        browseStepStartedAt = Date()
+                        if dispatchSafeHIDTap(at: nextCard.point, label: "Native Card") {
+                            appendLog("Native: mở \(browseIsStoreTask ? "gian hàng" : "sản phẩm") #\(browseVisitedCount + 1)/\(browseTargetCount)")
+                        } else {
+                            browseStep = .onList
+                        }
+                        return
+                    }
+                    if browseListScrollAttempts < 5, let scrollView = findScrollableView(in: root) {
+                        browseListScrollAttempts += 1
+                        let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height)
+                        let nextY = min(maxY, scrollView.contentOffset.y + max(240, scrollView.bounds.height * 0.65))
+                        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: nextY), animated: true)
+                        return
+                    }
+                    automationPhase = .returning
+                    automationStartedAt = Date()
+                    lastAutomationLogIndex = -4
+                    appendLog("Native: hết mục chưa xem (\(browseVisitedCount)/\(browseTargetCount)); quay về danh sách")
+                    _ = navigateBackNatively(in: root, window: window)
+
+                case .enteringDetail:
+                    let elapsed = browseStepStartedAt.map { Date().timeIntervalSince($0) } ?? 0
+                    if looksLikeDetail || (!looksLikeList && elapsed >= 1.8) {
+                        browseVisitedCount += 1
+                        browseStep = .onDetail
+                        browseStepStartedAt = Date()
+                        appendLog("Đã mở \(browseIsStoreTask ? "gian hàng" : "sản phẩm") \(browseVisitedCount)/\(browseTargetCount)")
+                    } else if elapsed >= 8 {
+                        browseMissCount += 1
+                        if browseMissCount >= 3 {
+                            automationPhase = .returning
+                            automationStartedAt = Date()
+                            lastAutomationLogIndex = -4
+                            _ = navigateBackNatively(in: root, window: window)
+                        } else {
+                            browseStep = .onList
+                        }
+                    }
+
+                case .onDetail:
+                    let elapsed = browseStepStartedAt.map { Date().timeIntervalSince($0) } ?? 0
+                    if elapsed >= 2.8 || browseRewardReadySeen {
+                        browseStep = .returningToList
+                        browseStepStartedAt = Date()
+                        _ = navigateBackNatively(in: root, window: window)
+                    }
+
+                case .returningToList:
+                    let elapsed = browseStepStartedAt.map { Date().timeIntervalSince($0) } ?? 0
+                    if looksLikeList {
+                        if browseRewardReadySeen || browseVisitedCount >= browseTargetCount {
+                            automationPhase = .returning
+                            automationStartedAt = Date()
+                            lastAutomationLogIndex = -4
+                            _ = navigateBackNatively(in: root, window: window)
+                        } else {
+                            browseStep = .onList
+                            browseStepStartedAt = Date()
+                        }
+                    } else if elapsed >= 4.0 && looksLikeDetail {
+                        browseStepStartedAt = Date()
+                        _ = navigateBackNatively(in: root, window: window)
+                    } else if elapsed >= 12 {
+                        automationPhase = .returning
+                        automationStartedAt = Date()
+                        lastAutomationLogIndex = -4
+                        _ = navigateBackNatively(in: root, window: window)
+                    }
+                }
+                return
+            }
+        }
+
         if automationTaskIndex == nil {
             let count = taskNames.count
             guard count > 0 else { return }
-            let visibleText = normalizedTaskText(nativeText(in: root)).folding(
-                options: [.caseInsensitive, .diacriticInsensitive], locale: .current
-            )
+            let visibleText = foldVietnamese(normalizedTaskText(nativeText(in: root)))
             let next = taskNames.indices.first {
-                let key = normalizedTaskText(taskNames[$0]).folding(
-                    options: [.caseInsensitive, .diacriticInsensitive], locale: .current
-                )
+                let key = foldVietnamese(normalizedTaskText(taskNames[$0]))
                 return !completedTasks[$0] && !attemptedTaskIndices.contains($0) &&
                     key.count >= 12 && visibleText.contains(key)
             }
             guard let next else { return }
             automationTaskIndex = next
             let name = taskNames[next]
-            automationDuration = min(180, max(5, secondsRequired(in: name + " " + taskDetails[next]) ?? 15))
+            activeTaskKind = missionKind(for: name)
+            automationDuration = recommendedVisitDuration(for: name, detail: taskDetails[next])
+            browseTargetCount = targetItemCount(for: name, kind: activeTaskKind)
+            browseIsStoreTask = (activeTaskKind == "store")
             automationPhase = .selecting
         }
 
         guard let index = automationTaskIndex, taskNames.indices.contains(index) else {
-            automationTaskIndex = nil
-            automationPhase = .selecting
+            resetAutomationPosition()
             return
         }
         let taskName = taskNames[index]
 
         switch automationPhase {
         case .selecting:
-            let actionLabels = ["nhận xu", "nhận", "làm ngay", "thực hiện", "đi ngay", "xem ngay", "bắt đầu", "tham gia"]
+            let actionLabels = ["nhận xu", "nhận", "làm ngay", "thực hiện", "tìm kiếm", "đi ngay", "xem ngay", "bắt đầu", "tham gia"]
             var matches: [(UIView, String)] = []
             func visit(_ view: UIView) {
                 guard !view.isHidden, view.alpha > 0.01 else { return }
@@ -1513,7 +2056,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         for _ in 0..<7 {
                             guard let card = ancestor else { break }
                             let cardText = nativeText(in: card)
-                            if cardText.localizedCaseInsensitiveContains(taskName) {
+                            if foldVietnamese(cardText).contains(foldVietnamese(taskName)) {
                                 if !matches.contains(where: { $0.0 === view }) {
                                     matches.append((view, cardText))
                                 }
@@ -1539,14 +2082,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
 
             let actionLabel = normalizedTaskText(nativeText(in: button)).lowercased()
             let isClaim = actionLabel == "nhận" || actionLabel == "nhận xu"
-            guard isClaim || supportsTimedVisitHandler(for: taskName) else {
+            guard isClaim || supportsAutomation(for: taskName) else {
                 attemptedTaskIndices.insert(index)
                 automationScanCursor = (index + 1) % max(1, taskNames.count)
-                automationTaskIndex = nil
-                automationStartedAt = nil
-                automationPhase = .selecting
+                resetAutomationPosition()
                 lastAutomationLogIndex = nil
-                appendLog("Native: bỏ qua nhiệm vụ \(missionKind(for: taskName)) chưa có bộ xử lý riêng; tiếp tục tìm nhiệm vụ hỗ trợ")
+                appendLog("Native: bỏ qua nhiệm vụ \(missionKind(for: taskName)): \(taskName)")
                 return
             }
 
@@ -1572,124 +2113,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     : "Native: đã chạm nút mở nhiệm vụ: \(taskName)")
             }
 
-        case .waitingForPage:
-            guard let started = automationStartedAt, Date().timeIntervalSince(started) >= 2 else { return }
-            guard let scrollView = findScrollableView(in: root) else {
-                if let started = automationStartedAt, Date().timeIntervalSince(started) >= 25 {
-                    attemptedTaskIndices.insert(index)
-                    automationPhase = .returning
-                    automationStartedAt = Date()
-                    lastAutomationLogIndex = -4
-                    appendLog("Native: 25 giây không tìm thấy vùng cuộn; chuyển về danh sách")
-                } else if lastAutomationLogIndex != index {
-                    lastAutomationLogIndex = index
-                    appendLog("Native: chưa tìm thấy vùng cuộn; chờ watchdog tối đa 25 giây")
-                }
-                return
-            }
-            nativeAutomationScrollView = scrollView
-            automationPhase = .scrolling
-            automationStartedAt = Date()
-            appendLog("Native: bắt đầu cuộn nhiệm vụ trong \(Int(automationDuration)) giây: \(taskName)")
-
-        case .scrolling:
-            guard let started = automationStartedAt else { return }
-            if Date().timeIntervalSince(started) >= automationDuration {
-                automationPhase = .returning
-                automationStartedAt = Date()
-                appendLog("Native: đã đủ thời lượng cuộn; tìm nút quay lại danh sách nhiệm vụ")
-            } else if let scrollView = nativeAutomationScrollView, scrollView.window === window {
-                let maxY = max(0, scrollView.contentSize.height - scrollView.bounds.height)
-                let nextY = min(maxY, scrollView.contentOffset.y + max(220, scrollView.bounds.height * 0.72))
-                scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: nextY), animated: true)
-            } else {
-                attemptedTaskIndices.insert(index)
-                automationPhase = .returning
-                automationStartedAt = Date()
-                lastAutomationLogIndex = -4
-                nativeAutomationScrollView = nil
-                appendLog("Native: vùng cuộn không còn hợp lệ; tự quay lại danh sách")
-            }
-
-        case .returning:
-            if lastAutomationLogIndex == -2 {
-                guard let started = automationStartedAt, Date().timeIntervalSince(started) >= 3 else { return }
-                attemptedTaskIndices.insert(index)
-                automationScanCursor = (index + 1) % max(1, taskNames.count)
-                automationTaskIndex = nil
-                automationStartedAt = nil
-                nativeAutomationScrollView = nil
-                automationPhase = .selecting
-                lastAutomationLogIndex = nil
-                appendLog("Native: đã chờ Lazada cập nhật sau khi nhận xu; tiếp tục xét nhiệm vụ")
-                return
-            }
-
-            if lastAutomationLogIndex == -4 {
-                let visibleText = normalizedTaskText(nativeText(in: root)).folding(
-                    options: [.caseInsensitive, .diacriticInsensitive], locale: .current
-                )
-                let matchingTasks = taskNames.filter { name in
-                    let key = normalizedTaskText(name).folding(
-                        options: [.caseInsensitive, .diacriticInsensitive], locale: .current
-                    )
-                    return key.count >= 12 && visibleText.contains(key)
-                }
-                if matchingTasks.count >= 2 {
-                    automationTaskIndex = nil
-                    automationStartedAt = nil
-                    nativeAutomationScrollView = nil
-                    automationPhase = .selecting
-                    lastAutomationLogIndex = nil
-                    appendLog("Native: đã xác nhận danh sách nhiệm vụ trở lại; tiếp tục xử lý")
-                } else if let started = automationStartedAt, Date().timeIntervalSince(started) >= 12,
-                          lastAutomationLogIndex != -6 {
-                    lastAutomationLogIndex = -6
-                    appendLog("Native: đã điều hướng nhưng chưa xác nhận được danh sách nhiệm vụ; giữ tiến độ")
-                }
-                return
-            }
-
-            guard lastAutomationLogIndex != -5 else { return }
-            let candidates = findWebViews(in: root).filter {
-                $0.window === window && !$0.isHidden && $0.alpha > 0.01 &&
-                $0.bounds.width > 0 && $0.bounds.height > 0
-            }
-            let lazadaCandidates = candidates.filter {
-                $0.url?.host?.lowercased().contains("lazada") == true
-            }
-            let listMatches = lazadaCandidates.filter {
-                sanitizedPageURL($0.url) == missionsPageURL
-            }
-            let backCandidates = lazadaCandidates.filter { $0.canGoBack }
-            let missionWebView: WKWebView?
-            if listMatches.count == 1 {
-                missionWebView = listMatches[0]
-            } else if backCandidates.count == 1 {
-                missionWebView = backCandidates[0]
-            } else if lazadaCandidates.count == 1 {
-                missionWebView = lazadaCandidates[0]
-            } else {
-                missionWebView = nil
-            }
-            guard let missionWebView else {
-                abandonCurrentTaskAndContinue(
-                    "Native: không xác định duy nhất WebView Lazada để quay lại danh sách"
-                )
-                return
-            }
-            if missionWebView.canGoBack {
-                missionWebView.goBack()
-                appendLog("Native: gọi lịch sử WebView để trở về danh sách; chờ xác nhận")
-            } else if let listURL = missionsPageURL.flatMap(URL.init(string:)) {
-                missionWebView.load(URLRequest(url: listURL))
-                appendLog("Native: mở lại URL danh sách nhiệm vụ đã xác nhận")
-            } else {
-                abandonCurrentTaskAndContinue("Native: thiếu lịch sử và URL danh sách")
-                return
-            }
-            lastAutomationLogIndex = -4
-            automationStartedAt = Date()
+        case .waitingForPage, .scrolling, .browsingItems, .returning:
+            break
         }
     }
 
@@ -1740,11 +2165,15 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
     private func driveAutomation(in webView: WKWebView) {
         guard sessionActive, automationEnabled,
               let pageURL = sanitizedPageURL(webView.url) else { return }
-        if missionsPageURL != pageURL && automationPhase != .returning && automationPhase != .waitingForPage && automationPhase != .scrolling { return }
+        if missionsPageURL != pageURL &&
+           automationPhase != .returning &&
+           automationPhase != .waitingForPage &&
+           automationPhase != .scrolling &&
+           automationPhase != .browsingItems { return }
 
         if automationPhase == .waitingForPage,
-           let started = automationStartedAt, Date().timeIntervalSince(started) >= 25 {
-            beginTaskRecovery("Trang nhiệm vụ chờ quá 25 giây", in: webView)
+           let started = automationStartedAt, Date().timeIntervalSince(started) >= 22 {
+            beginTaskRecovery("Trang nhiệm vụ chờ quá 22 giây", in: webView)
             return
         }
 
@@ -1760,8 +2189,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 return r.width>0&&r.height>0&&r.bottom>0&&r.right>0&&r.top<innerHeight&&r.left<innerWidth&&s.display!=='none'&&s.visibility!=='hidden';
               };
               const titleOf=card=>norm(card.innerText||card.textContent)
-                .replace(/\\b\\d+\\s*\\/\\s*\\d+\\b[\\s\\S]*$/,'')
-                .replace(/\\b(làm ngay|thực hiện|đi ngay|xem ngay|bắt đầu|tham gia|tìm kiếm)\\b/gi,' ')
+                .replace(/(?:^|\\s)\\d+\\s*\\/\\s*\\d+(?:\\s|$)[\\s\\S]*$/,'')
+                .replace(/(?:^|\\s)(?:làm ngay|thực hiện|đi ngay|xem ngay|bắt đầu|tham gia|tìm kiếm|nhận)(?=\\s|$)/gi,' ')
                 .replace(/\\s+/g,' ').trim();
               const blocked=\(blockedJSON).map(norm);
               const cards=Array.from(document.querySelectorAll('.mission-item-center'))
@@ -1773,11 +2202,13 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               for(const card of visibleCards){
                 const title=titleOf(card);
                 if(!title||blocked.includes(title))continue;
-                let container=card;
-                for(let depth=0;depth<4&&container.parentElement;depth++){
-                  const parent=container.parentElement;
-                  if(parent.querySelectorAll('.mission-item-center').length>1)break;
-                  container=parent;
+                let container=card.closest('li.mission-item-wrapper')||card;
+                if(container===card){
+                  for(let depth=0;depth<4&&container.parentElement;depth++){
+                    const parent=container.parentElement;
+                    if(parent.querySelectorAll('.mission-item-center').length>1)break;
+                    container=parent;
+                  }
                 }
                 const controls=Array.from(container.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,.mission-item-btn,a,button,[role="button"],[tabindex],[onclick]'))
                   .filter(e=>!e.contains(card)&&!card.contains(e));
@@ -1800,7 +2231,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 let signature = payload["signature"] as? String ?? "empty"
                 if status == "none" {
                     self.lastClaimScanSignature = signature
-                    // Không có nút Nhận là bình thường, không ghi log mỗi vòng quét.
                     self.driveAutomation(in: webView)
                     return
                 }
@@ -1809,10 +2239,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                       let x = payload["x"] as? Double,
                       let y = payload["y"] as? Double,
                       let index = self.taskNames.firstIndex(where: {
-                          let task = self.normalizedTaskText($0)
-                          let card = self.normalizedTaskText(title)
-                          return task.compare(card, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame ||
-                              task.localizedCaseInsensitiveContains(card) || card.localizedCaseInsensitiveContains(task)
+                          let task = self.foldVietnamese(self.normalizedTaskText($0))
+                          let card = self.foldVietnamese(self.normalizedTaskText(title))
+                          return task == card || task.contains(card) || card.contains(task)
                       }),
                       let window = webView.window,
                       TPIOSAutoClickEngine.backendAvailable() else {
@@ -1848,7 +2277,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     self.automationStartedAt = Date()
                     self.lastAutomationLogIndex = -2
                     self.lastClaimScanSignature = nil
-                    self.appendLog("Đã chạm HID nút Nhận trên danh sách: " + title + " · đang xác minh Lazada")
+                    self.appendLog("Đã chạm HID nút Nhận trên danh sách: " + title + " · đang xác minh hộp thoại OK")
                 }
             }
             return
@@ -1875,7 +2304,6 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     const cardCount=p.querySelectorAll('.mission-item-center').length;
                     if(cardCount>=2&&p.scrollHeight-p.clientHeight>40&&/(auto|scroll|overlay)/.test(st.overflowY))candidates.push(p);
                   }
-                  // Only use document scrolling when the check-in control is no longer visible.
                   if(!candidates.length&&!checkInVisible&&root.scrollHeight-root.clientHeight>40)candidates.push(root);
                   const describe=e=>e===root?'document':e.tagName.toLowerCase()+(typeof e.className==='string'&&e.className.trim()?'.'+e.className.trim().split(/\\s+/).slice(0,2).join('.'): '');
                   for(const target of candidates){
@@ -1913,52 +2341,50 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         }
                         if self.bottomScanCount >= 3 {
                             self.lastAutomationLogIndex = -7
-                            self.appendLog("Đã xác nhận cuối danh sách qua 3 lần quét ổn định; không còn vùng cuộn hoặc thẻ mới")
+                            self.appendLog("Đã xác nhận cuối danh sách qua 3 lần quét ổn định; hoàn tất lượt chạy nhiệm vụ")
                         }
                     } else if state == "no_mission_cards" || state == "no_mission_scroller" {
                         self.lastAutomationLogIndex = -7
                         self.automationEnabled = false
                         let checkInVisible = (result as? [String: Any])?["checkInVisible"] as? Bool ?? false
                         self.appendLog(checkInVisible
-                            ? "Tạm dừng an toàn: nút Điểm danh còn hiện; không cuộn trang ngoài danh sách nhiệm vụ"
-                            : "Tạm dừng an toàn: chưa tìm thấy vùng cuộn thuộc danh sách nhiệm vụ; chưa xác nhận hết nhiệm vụ")
+                            ? "Tạm dừng an toàn: nút Điểm danh còn hiện; chưa cuộn trang ngoài danh sách"
+                            : "Tạm dừng an toàn: chưa tìm thấy vùng cuộn danh sách nhiệm vụ")
                     } else if state == "stuck" {
                         self.lastAutomationLogIndex = -7
                         self.automationEnabled = false
                         let detail = (result as? [String: Any])?["candidates"] as? String ?? "không xác định"
-                        self.appendLog("Tạm dừng an toàn: vùng cuộn không di chuyển; chưa kết luận hết danh sách: " + detail)
+                        self.appendLog("Tạm dừng an toàn: vùng cuộn không di chuyển: " + detail)
                     }
                 }
                 return
             }
             automationTaskIndex = next
             automationEnteredTaskPage = false
+            resetBrowseState()
             let name = taskNames[next]
-            let duration = secondsRequired(in: name + " " + taskDetails[next])
-            automationDuration = min(180, max(5, duration ?? 15))
+            activeTaskKind = missionKind(for: name)
+            automationDuration = recommendedVisitDuration(for: name, detail: taskDetails[next])
+            browseTargetCount = targetItemCount(for: name, kind: activeTaskKind)
+            browseIsStoreTask = (activeTaskKind == "store")
             automationPhase = .selecting
         }
 
         guard let index = automationTaskIndex, taskNames.indices.contains(index) else {
-            automationTaskIndex = nil
-            automationPhase = .selecting
+            resetAutomationPosition()
             return
         }
 
         let taskName = taskNames[index]
         switch automationPhase {
         case .selecting:
-            // Claim được quét độc lập. Các nhiệm vụ scroll/product/video dùng
-            // chung timed-visit state machine; không được khóa product/video ở đây.
             let kind = missionKind(for: taskName)
-            guard supportsTimedVisitHandler(for: taskName) else {
+            guard supportsAutomation(for: taskName) else {
                 attemptedTaskIndices.insert(index)
                 automationScanCursor = (index + 1) % max(1, taskNames.count)
-                automationTaskIndex = nil
-                automationStartedAt = nil
-                automationPhase = .selecting
+                resetAutomationPosition()
                 lastAutomationLogIndex = nil
-                appendLog("CHƯA HỖ TRỢ · Loại \(kind) chưa có handler; đã bỏ qua an toàn: \(taskName)")
+                appendLog("BỎ QUA AN TOÀN · Loại \(kind): \(taskName)")
                 return
             }
             guard let encoded = try? JSONSerialization.data(withJSONObject: [taskName]),
@@ -1976,10 +2402,9 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 return {status:'ready',action:action,taskTitle:taskTitle,x:r.left+r.width/2,y:r.top+r.height/2};
               };
               const cardTitle = card => norm(card.innerText || card.textContent)
-                .replace(/\\b\\d+\\s*\\/\\s*\\d+\\b[\\s\\S]*$/, '')
-                .replace(/\\b(làm ngay|thực hiện|đi ngay|xem ngay|bắt đầu|tham gia|tìm kiếm)\\b/gi, ' ')
+                .replace(/(?:^|\\s)\\d+\\s*\\/\\s*\\d+(?:\\s|$)[\\s\\S]*$/, '')
+                .replace(/(?:^|\\s)(?:làm ngay|thực hiện|đi ngay|xem ngay|bắt đầu|tham gia|tìm kiếm|nhận)(?=\\s|$)/gi, ' ')
                 .replace(/\\s+/g, ' ').trim();
-              // Nút Nhận đã được quét độc lập trước khi chọn nhiệm vụ chưa hoàn thành.
               const cards = Array.from(document.querySelectorAll('.mission-item-center'))
                 .filter(e => {
                   const r=e.getBoundingClientRect(),s=getComputedStyle(e);
@@ -1987,11 +2412,8 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 });
               if (cards.length) {
                 const matches = cards.filter(card => {
-                  const raw = norm(card.innerText || card.textContent);
-                  const cardTitle = raw.replace(/\\b\\d+\\s*\\/\\s*\\d+\\b[\\s\\S]*$/, '')
-                    .replace(/\\b(làm ngay|thực hiện|đi ngay|xem ngay|bắt đầu|tham gia|tìm kiếm)\\b/gi, ' ')
-                    .replace(/\\s+/g, ' ').trim();
-                  return cardTitle === title || cardTitle.includes(title) || title.includes(cardTitle);
+                  const ct = cardTitle(card);
+                  return ct === title || ct.includes(title) || title.includes(ct);
                 });
                 if (!matches.length) return {status:'mission_not_found', candidates:cards.map(cardTitle).filter(Boolean).slice(0,8)};
                 if (matches.length !== 1) return {status:'mission_ambiguous', candidates:matches.map(cardTitle).filter(Boolean).slice(0,8)};
@@ -2000,25 +2422,39 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                   card.scrollIntoView({block:'center',behavior:'auto'});
                   return {status:'scrolled'};
                 }
-                let container = card, go = null;
-                for (let depth = 0; container && depth < 5; depth++, container = container.parentElement) {
-                  if (container.querySelectorAll('.mission-item-center').length > 1) break;
-                  go = Array.from(container.querySelectorAll('.mission-item-btn-go')).find(visible) || null;
-                  if (go) break;
+                const wrapper = card.closest('li.mission-item-wrapper') || (() => {
+                  let node = card;
+                  for (let depth = 0; node && depth < 4; depth++) {
+                    const parent = node.parentElement;
+                    if (!parent || parent.querySelectorAll('.mission-item-center').length > 1) break;
+                    node = parent;
+                  }
+                  return node;
+                })();
+                const labelOf = el => norm(el.innerText || el.textContent || el.getAttribute('aria-label') || el.getAttribute('title'));
+                const wrapperText = labelOf(wrapper);
+                const claimBtn = Array.from(wrapper.querySelectorAll('.mission-item-btn-claim,button,a,[role="button"],[onclick]'))
+                  .find(e => visible(e) && !e.contains(card) && (e.matches('.mission-item-btn-claim') || /^nhận(?: xu)?$/.test(labelOf(e))));
+                if (claimBtn) return center(claimBtn, 'claim', cardTitle(card));
+                const doneBtn = Array.from(wrapper.querySelectorAll('button,div,span'))
+                  .find(e => visible(e) && !e.contains(card) && /^(?:đã )?hoàn thành$|^đã nhận$|^claimed$|^completed$/.test(labelOf(e)));
+                if (doneBtn) return {status:'already_completed', taskTitle:cardTitle(card)};
+                const goBtn = Array.from(wrapper.querySelectorAll('.mission-item-btn-go,.mission-item-btn'))
+                  .find(e => visible(e) && !e.contains(card));
+                if (goBtn) {
+                  const lbl = labelOf(goBtn);
+                  if (/^nhận(?: xu)?$/.test(lbl)) return center(goBtn, 'claim', cardTitle(card));
+                  if (/^(?:đã )?hoàn thành$|^đã nhận$/.test(lbl)) return {status:'already_completed', taskTitle:cardTitle(card)};
+                  return center(goBtn, 'perform', cardTitle(card));
                 }
-                if (go && visible(go)) {
-                  const label = norm(go.innerText || go.textContent || go.getAttribute('aria-label'));
-                  if (/^nhận(?: xu)?$/.test(label)) return center(go, 'claim', cardTitle(card));
-                  return center(go, 'perform', cardTitle(card));
+                const actions = Array.from(wrapper.querySelectorAll('a,button,[role="button"],[tabindex],[onclick]'))
+                  .filter(e => visible(e) && !e.contains(card));
+                const action = actions.find(e => /nhận(?: xu)?|làm ngay|thực hiện|đi ngay|xem ngay|tham gia|bắt đầu|tìm kiếm|đi xem|khám phá/i.test(labelOf(e)));
+                if (action) {
+                  const lbl = labelOf(action);
+                  return center(action, /^nhận(?: xu)?$/.test(lbl) ? 'claim' : 'perform', cardTitle(card));
                 }
-                container = card;
-                for (let depth = 0; container && depth < 5; depth++, container = container.parentElement) {
-                  if (container.querySelectorAll('.mission-item-center').length > 1) break;
-                  const actions = Array.from(container.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,.mission-item-btn,a,button,[role="button"],[onclick]'))
-                    .filter(e => visible(e) && !e.contains(card));
-                  const action = actions.find(e => /^nhận(?: xu)?$|làm ngay|thực hiện|đi ngay|xem ngay|tham gia|bắt đầu|tìm kiếm|đi xem|khám phá/i.test(norm(e.innerText || e.textContent)));
-                  if (action) return center(action);
-                }
+                if (/\\bhoàn thành\\b|\\bđã nhận\\b/.test(wrapperText)) return {status:'already_completed', taskTitle:cardTitle(card)};
                 return {status:'mission_action_not_found'};
               }
               const clickable = 'a,button,[role="button"],[onclick]';
@@ -2030,12 +2466,12 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               if (!titleNodes.length) return {status:'title_not_found'};
               const titleNode = titleNodes[0];
               const direct = titleNode.closest(clickable);
-              if (direct && visible(direct)) return center(direct);
+              if (direct && visible(direct)) return center(direct, 'perform', title);
               let card = titleNode;
               for (let depth=0; depth<6 && card; depth++, card=card.parentElement) {
                 const actions = Array.from(card.querySelectorAll(clickable)).filter(visible);
-                const action = actions.find(e => /làm ngay|thực hiện|đi ngay|xem ngay|tham gia|bắt đầu/i.test(norm(e.innerText || e.textContent)));
-                if (action) return center(action);
+                const action = actions.find(e => /làm ngay|thực hiện|đi ngay|xem ngay|tham gia|bắt đầu|tìm kiếm/i.test(norm(e.innerText || e.textContent)));
+                if (action) return center(action, 'perform', title);
               }
               return {status:'title_found_no_action'};
             })();
@@ -2044,18 +2480,25 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 guard let self, self.sessionActive, self.automationEnabled else { return }
                 let payload = result as? [String: Any]
                 let clickResult = payload?["status"] as? String ?? "no_result"
+                if clickResult == "already_completed" {
+                    if self.completedTasks.indices.contains(index) { self.completedTasks[index] = true }
+                    self.attemptedTaskIndices.insert(index)
+                    self.saveObservedTasks()
+                    self.resetAutomationPosition()
+                    self.lastAutomationLogIndex = nil
+                    self.appendLog("Lazada hiển thị trạng thái hoàn thành rõ ràng trên thẻ nhiệm vụ: " + taskName)
+                    return
+                }
                 if clickResult == "scrolled" {
-                    let key = self.normalizedTaskText(taskName).lowercased()
+                    let key = self.foldVietnamese(self.normalizedTaskText(taskName))
                     let failures = (self.taskLookupFailures[key] ?? 0) + 1
                     self.taskLookupFailures[key] = failures
-                    if failures >= 3 {
+                    if failures >= 5 {
                         self.attemptedTaskIndices.insert(index)
                         self.automationScanCursor = (index + 1) % max(1, self.taskNames.count)
-                        self.automationTaskIndex = nil
-                        self.automationStartedAt = nil
-                        self.automationPhase = .selecting
+                        self.resetAutomationPosition()
                         self.lastAutomationLogIndex = nil
-                        self.appendLog("KHÔNG THỰC HIỆN · Thẻ không cuộn vào vùng nhìn thấy sau 3 lần thử; đã bỏ qua: " + taskName)
+                        self.appendLog("KHÔNG THỰC HIỆN · Thẻ không cuộn vào vùng nhìn thấy sau 5 lần thử; bỏ qua: " + taskName)
                     } else {
                         self.lastAutomationLogIndex = -6
                     }
@@ -2069,31 +2512,29 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     let action = payload?["action"] as? String ?? "perform"
                     let clickedTaskName = (payload?["taskTitle"] as? String).flatMap { title in
                         self.taskNames.first(where: {
-                            self.normalizedTaskText($0).compare(self.normalizedTaskText(title), options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+                            self.foldVietnamese(self.normalizedTaskText($0)) == self.foldVietnamese(self.normalizedTaskText(title))
                         })
                     } ?? taskName
                     let clickedTaskIndex = self.taskNames.firstIndex(of: clickedTaskName) ?? index
-                    guard action == "claim" || self.supportsTimedVisitHandler(for: clickedTaskName) else {
+                    guard action == "claim" || self.supportsAutomation(for: clickedTaskName) else {
                         self.attemptedTaskIndices.insert(clickedTaskIndex)
                         self.automationScanCursor = (clickedTaskIndex + 1) % max(1, self.taskNames.count)
-                        self.automationTaskIndex = nil
-                        self.automationStartedAt = nil
-                        self.automationPhase = .selecting
+                        self.resetAutomationPosition()
                         self.lastAutomationLogIndex = nil
-                        self.appendLog("CHƯA HỖ TRỢ · Loại \(self.missionKind(for: clickedTaskName)) chưa có handler: \(clickedTaskName)")
+                        self.appendLog("BỎ QUA AN TOÀN · Loại \(self.missionKind(for: clickedTaskName)): \(clickedTaskName)")
                         return
                     }
                     let webPoint = CGPoint(x: x, y: y)
                     guard webView.bounds.insetBy(dx: 1, dy: 1).contains(webPoint) else {
                         self.appendLog("WebView: tọa độ nút nhiệm vụ nằm ngoài vùng hiển thị; bỏ qua chạm")
-                        self.automationTaskIndex = nil
-                        self.automationPhase = .selecting
+                        self.resetAutomationPosition()
                         return
                     }
                     let windowPoint = webView.convert(webPoint, to: window)
+                    webView.evaluateJavaScript("window.__tpiAutoTouchUntil = Date.now() + 1500")
                     guard TPIOSAutoClickEngine.shared.dispatchTouch(at: windowPoint, down: true) else {
                         self.appendLog("WebView: HID không gửi được chạm DOWN: \(taskName)")
-                        self.automationTaskIndex = nil
+                        self.resetAutomationPosition()
                         return
                     }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
@@ -2102,24 +2543,36 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         guard released, self.sessionActive, self.automationEnabled else {
                             self.appendLog("WebView: không xác nhận được chạm UP; dừng tự động để tránh kẹt touch")
                             self.automationEnabled = false
-                            self.automationPhase = .selecting
+                            self.resetAutomationPosition()
                             return
                         }
-                        let action = payload?["action"] as? String ?? "perform"
+                        let clickedKind = self.missionKind(for: clickedTaskName)
+                        self.activeTaskKind = clickedKind
+                        self.automationDuration = self.recommendedVisitDuration(
+                            for: clickedTaskName,
+                            detail: self.taskDetails.indices.contains(clickedTaskIndex) ? self.taskDetails[clickedTaskIndex] : ""
+                        )
+                        self.browseTargetCount = self.targetItemCount(for: clickedTaskName, kind: clickedKind)
+                        self.browseIsStoreTask = (clickedKind == "store")
+                        self.browseVisitedKeys.removeAll()
+                        self.browseVisitedCount = 0
+                        self.browseListScrollAttempts = 0
+                        self.browseRewardReadySeen = false
+                        self.browseMissCount = 0
                         self.automationPhase = action == "claim" ? .returning : .waitingForPage
                         self.automationStartedAt = Date()
+                        self.waitingForPageNotBefore = Date().addingTimeInterval(1.5)
                         self.lastAutomationLogIndex = action == "claim" ? -2 : nil
                         self.automationTaskIndex = clickedTaskIndex
                         self.appendLog(action == "claim"
                             ? "Đã chạm HID nút Nhận xu: \(clickedTaskName)"
-                            : "Đã chạm nút nhiệm vụ bằng DOM + HID: \(clickedTaskName)")
+                            : "Đã mở nhiệm vụ [\(clickedKind)]: \(clickedTaskName)")
                     }
                 } else {
                     if clickResult == "ready" {
-                        self.appendLog("Tìm thấy nút nhưng HID chưa sẵn sàng; tạm dừng để không bỏ nhiệm vụ: " + taskName)
+                        self.appendLog("Tìm thấy nút nhưng HID chưa sẵn sàng; tạm dừng: " + taskName)
                         self.automationEnabled = false
-                        self.automationTaskIndex = nil
-                        self.automationPhase = .selecting
+                        self.resetAutomationPosition()
                         self.refresh()
                         return
                     }
@@ -2128,33 +2581,29 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                         "mission_action_not_found", "title_found_no_action", "no_result"
                     ]
                     if retryable.contains(clickResult) {
-                        let key = self.normalizedTaskText(taskName).lowercased()
+                        let key = self.foldVietnamese(self.normalizedTaskText(taskName))
                         let failures = (self.taskLookupFailures[key] ?? 0) + 1
                         self.taskLookupFailures[key] = failures
-                        if failures < 3 {
+                        if failures < 4 {
                             self.lastAutomationLogIndex = nil
-                            self.automationTaskIndex = nil
-                            self.automationStartedAt = nil
-                            self.automationPhase = .selecting
-                            // Chỉ ghi nhận khi hết lượt thử.
+                            self.resetAutomationPosition()
                             return
                         }
                         let candidates = (payload?["candidates"] as? [String] ?? []).joined(separator: " | ")
                         let detail = candidates.isEmpty ? "" : " · Thẻ DOM nhìn thấy: " + candidates
-                        self.appendLog("KHÔNG THỰC HIỆN · Không tìm thấy đúng thẻ sau 3 lần thử: " + taskName + detail)
+                        self.appendLog("KHÔNG THỰC HIỆN · Không tìm thấy đúng thẻ sau 4 lần thử: " + taskName + detail)
                     } else if let error {
                         self.appendLog("Không thực hiện được nhiệm vụ do lỗi WebView: " + error.localizedDescription)
                     }
                     self.attemptedTaskIndices.insert(index)
                     self.automationScanCursor = (index + 1) % max(1, self.taskNames.count)
-                    self.automationTaskIndex = nil
-                    self.automationStartedAt = nil
-                    self.automationPhase = .selecting
+                    self.resetAutomationPosition()
+                    self.lastAutomationLogIndex = nil
                 }
-                if let error { self.appendLog("Lỗi mở nhiệm vụ: \(error.localizedDescription)") }
             }
+
         case .waitingForPage:
-            guard let started = automationStartedAt, Date().timeIntervalSince(started) >= 2 else { return }
+            if let notBefore = waitingForPageNotBefore, Date() < notBefore { return }
             guard let expectedData = try? JSONSerialization.data(withJSONObject: [missionsPageURL ?? ""]),
                   let expectedJSON = String(data: expectedData, encoding: .utf8) else { return }
             let pageCheckScript = """
@@ -2166,59 +2615,296 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
               });
               const current=location.href;
               const clean=u=>{try{const v=new URL(u,location.href);return v.protocol+'//'+v.host.toLowerCase()+v.pathname;}catch(_){return u;}};
-              return {url:current,cards:cards.length,stillList:clean(current)===clean(expected)&&cards.length>0,
+              const cleanCurrent=clean(current);
+              const cleanExpected=expected?clean(expected):'';
+              return {url:cleanCurrent,cards:cards.length,stillList:(!cleanExpected||cleanCurrent===cleanExpected)&&cards.length>0,
                 title:(document.title||'').slice(0,100)};
             })();
             """
-            webView.evaluateJavaScript(pageCheckScript) { [weak self] result, error in
-                guard let self, self.sessionActive, self.automationEnabled else { return }
-                let payload=result as? [String:Any] ?? [:]
-                let stillList=payload["stillList"] as? Bool ?? true
+            webView.evaluateJavaScript(pageCheckScript) { [weak self] result, _ in
+                guard let self, self.sessionActive, self.automationEnabled,
+                      self.automationPhase == .waitingForPage else { return }
+                let payload = result as? [String: Any] ?? [:]
+                let stillList = payload["stillList"] as? Bool ?? true
                 if stillList {
-                    self.attemptedTaskIndices.insert(index)
-                    self.automationTaskIndex=nil
-                    self.automationStartedAt=nil
-                    self.automationEnteredTaskPage=false
-                    self.automationPhase = .selecting
-                    self.lastAutomationLogIndex=nil
-                    self.appendLog("Nhiệm vụ không mở trang chi tiết (vẫn còn \(payload["cards"] as? Int ?? 0) thẻ trong danh sách); không cuộn và không Back: " + taskName)
+                    // Keep waiting up to the 22-second timeout; SPA transitions often take 2-5 seconds.
                     return
                 }
-                self.automationEnteredTaskPage=true
-                self.automationPhase = .scrolling
-                self.automationStartedAt = Date()
-                self.appendLog("Đã xác nhận rời danh sách nhiệm vụ; bắt đầu lướt trang nhiệm vụ trong \(Int(self.automationDuration)) giây: " + taskName)
-            }
-            return
-        case .scrolling:
-            guard let started = automationStartedAt else { return }
-            if Date().timeIntervalSince(started) >= automationDuration {
-                automationPhase = .returning
-                automationStartedAt = Date()
-                appendLog("Đã đủ thời lượng lướt; đang tìm nút Nhận xu: \(taskName)")
-            } else {
-                let taskScrollScript = """
-                (function(){
-                  const root=document.scrollingElement||document.documentElement;
-                  const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&s.display!=='none'&&s.visibility!=='hidden';};
-                  const candidates=Array.from(document.querySelectorAll('body *'))
-                    .filter(e=>visible(e)&&e.scrollHeight-e.clientHeight>40&&e.clientHeight>80&&/(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY));
-                  candidates.sort((a,b)=>(a.clientWidth*a.clientHeight)-(b.clientWidth*b.clientHeight));
-                  const target=candidates[0] || (root.scrollHeight-root.clientHeight>40?root:null);
-                  if(!target)return {state:'no_scroll_container'};
-                  const before=target.scrollTop,max=Math.max(0,target.scrollHeight-target.clientHeight);
-                  target.scrollTop=Math.min(max,before+Math.max(240,target.clientHeight*0.72));
-                  return {state:target.scrollTop>before+2?'moved':'bottom',top:Math.round(target.scrollTop),max:Math.round(max)};
-                })();
-                """
-                webView.evaluateJavaScript(taskScrollScript) { [weak self] result, _ in
-                    guard let self, self.sessionActive, self.automationEnabled else { return }
-                    let state=(result as? [String: Any])?["state"] as? String ?? "unknown"
-                    if state == "no_scroll_container" {
-                        self.appendLog("Trang nhiệm vụ không có vùng cuộn xác định; không cuộn window mù")
-                    }
+                self.automationEnteredTaskPage = true
+                if self.activeTaskKind == "product" || self.activeTaskKind == "search" || self.activeTaskKind == "store" {
+                    self.automationPhase = .browsingItems
+                    self.browseStep = .onList
+                    self.browseListURL = payload["url"] as? String
+                    self.browseStepStartedAt = Date()
+                    self.automationStartedAt = Date()
+                    self.appendLog("Bắt đầu \(self.activeTaskKind) (xem \(self.browseTargetCount) mục): \(taskName)")
+                } else {
+                    self.automationPhase = .scrolling
+                    self.automationStartedAt = Date()
+                    self.lastTaskScrollTickAt = nil
+                    self.appendLog("Lướt trang \(Int(self.automationDuration))s: \(taskName)")
                 }
             }
+
+        case .scrolling:
+            guard let started = automationStartedAt else { return }
+            if browseRewardReadySeen || Date().timeIntervalSince(started) >= automationDuration {
+                attemptedTaskIndices.insert(index)
+                automationPhase = .returning
+                automationStartedAt = Date()
+                returnBackHops = 0
+                lastAutomationLogIndex = nil
+                appendLog(browseRewardReadySeen
+                    ? "Đã xác nhận bong bóng hoàn thành; quay về nhận xu: \(taskName)"
+                    : "Đã đủ thời lượng lướt (\(Int(automationDuration))s); quay về nhận xu: \(taskName)")
+                return
+            }
+            if let last = lastTaskScrollTickAt, Date().timeIntervalSince(last) < 2.0 { return }
+            lastTaskScrollTickAt = Date()
+            let taskScrollScript = """
+            (function(){
+              const root=document.scrollingElement||document.documentElement;
+              const visible=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&s.display!=='none'&&s.visibility!=='hidden';};
+              const candidates=Array.from(document.querySelectorAll('body *'))
+                .filter(e=>visible(e)&&e.scrollHeight-e.clientHeight>40&&e.clientHeight>80&&/(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY));
+              candidates.sort((a,b)=>(b.clientWidth*b.clientHeight)-(a.clientWidth*a.clientHeight));
+              const target=candidates[0] || (root.scrollHeight-root.clientHeight>40?root:null);
+              if(!target)return {state:'no_scroll_container'};
+              const before=target.scrollTop,max=Math.max(0,target.scrollHeight-target.clientHeight);
+              const next=before>=max-8 ? 0 : Math.min(max,before+Math.max(200,target.clientHeight*0.55));
+              target.scrollTop=next;
+              return {state:'moved',top:Math.round(target.scrollTop),max:Math.round(max)};
+            })();
+            """
+            webView.evaluateJavaScript(taskScrollScript, completionHandler: nil)
+
+        case .browsingItems:
+            if browseRewardReadySeen || browseVisitedCount >= browseTargetCount {
+                if browseStep == .onList || browseStep == .returningToList {
+                    attemptedTaskIndices.insert(index)
+                    automationPhase = .returning
+                    automationStartedAt = Date()
+                    returnBackHops = 0
+                    lastAutomationLogIndex = nil
+                    appendLog("Đã hoàn tất \(browseIsStoreTask ? "gian hàng" : "sản phẩm") \(browseVisitedCount)/\(browseTargetCount); quay về nhận xu")
+                    return
+                }
+            }
+            let visitedArray = Array(browseVisitedKeys)
+            let visitedJSON = (try? JSONSerialization.data(withJSONObject: visitedArray))
+                .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+            switch browseStep {
+            case .onList:
+                if let lastTap = browseLastTapAt, Date().timeIntervalSince(lastTap) < 1.5 { return }
+                let isStoreJS = browseIsStoreTask ? "true" : "false"
+                let pickScript = """
+                (function(){
+                  const isStore=\(isStoreJS);
+                  const visited=new Set(\(visitedJSON));
+                  const norm=s=>(s||'').replace(/\\s+/g,' ').trim().normalize('NFC').toLowerCase();
+                  const safeURL=v=>{try{const u=new URL(v,location.href);if(u.protocol!=='https:'&&u.protocol!=='http:')return '';return u.origin+u.pathname+(u.search&&u.search.length<80?u.search:'');}catch(_){return '';}};
+                  const cleanPath=v=>{try{const u=new URL(v,location.href);return u.origin+u.pathname;}catch(_){return v||'';}};
+                  const visible=e=>{
+                    const r=e.getBoundingClientRect(),s=getComputedStyle(e);
+                    return r.width>0&&r.height>0&&r.bottom>40&&r.top<innerHeight-20&&r.right>0&&r.left<innerWidth&&s.display!=='none'&&s.visibility!=='hidden';
+                  };
+                  const inChrome=e=>!!e.closest('header,nav,footer,[role="dialog"],[aria-modal="true"],.mission-item-center');
+                  const candidates=[];
+                  const addCandidate=(el,key,priority)=>{
+                    if(!key||visited.has(key)||!visible(el)||inChrome(el))return;
+                    const r=el.getBoundingClientRect();
+                    if(r.top<82||r.bottom>innerHeight-18||r.width<60||r.height<60)return;
+                    const cx=r.left+r.width/2,cy=r.top+Math.min(r.height*0.45,100);
+                    if(cx<8||cx>innerWidth-8||cy<82||cy>innerHeight-18)return;
+                    if(candidates.some(c=>Math.abs(c.x-cx)<18&&Math.abs(c.y-cy)<18))return;
+                    candidates.push({key:key,x:cx,y:cy,priority:priority,yPos:r.top,xPos:r.left});
+                  };
+                  if(isStore){
+                    for(const a of document.querySelectorAll('a[href]')){
+                      const raw=a.getAttribute('href')||'';
+                      const cls=typeof a.className==='string'?a.className:'';
+                      if(/storeCard_/i.test(cls)||raw.toLowerCase().includes('/shop/')){
+                        const key=cleanPath(a.href)||norm(a.innerText||a.textContent).slice(0,60);
+                        addCandidate(a,key,1);
+                      }
+                    }
+                    if(!candidates.length){
+                      for(const el of document.querySelectorAll('a,div,li')){
+                        const r=el.getBoundingClientRect();
+                        if(r.width>=85&&r.width<=innerWidth*0.42&&r.height>=85&&r.height<=220&&el.querySelector('img')){
+                          const txt=norm(el.innerText||el.textContent).slice(0,50);
+                          if(txt.length>=3&&!txt.includes('giảm thêm')) addCandidate(el,txt,2);
+                        }
+                      }
+                    }
+                  }else{
+                    for(const a of document.querySelectorAll('a[href]')){
+                      const raw=(a.getAttribute('href')||'').toLowerCase();
+                      const cls=typeof a.className==='string'?a.className:'';
+                      const card=a.closest('[class*="product"],[class*="goods"],[class*="item-card"],[class*="item_"]');
+                      const cardCls=card&&typeof card.className==='string'?card.className:'';
+                      const isShop=raw.includes('/shop/')||/storeCard_/i.test(cls);
+                      if(isShop)continue;
+                      const prod=/product|goods|item-card/i.test(cls+' '+cardCls)||
+                        ['/products/','/product/','/item/','/items/'].some(p=>raw.includes(p))||
+                        /[?&](?:itemId|productId|sku)=/i.test(raw);
+                      const hasImgPrice=!!a.querySelector('img')&&/(?:₫|\\d[.,]\\d{3}\\s*đ)/.test(a.innerText||a.textContent||'');
+                      if(prod||hasImgPrice){
+                        const key=safeURL(a.href)||norm(a.innerText||a.textContent).slice(0,70);
+                        addCandidate(a,key,prod?1:2);
+                      }
+                    }
+                    if(!candidates.length){
+                      for(const el of document.querySelectorAll('div,li')){
+                        const r=el.getBoundingClientRect();
+                        if(r.width>=innerWidth*0.32&&r.width<=innerWidth*0.56&&r.height>=130&&r.height<=380&&el.querySelector('img')){
+                          const txt=el.innerText||el.textContent||'';
+                          if(/(?:₫|\\d[.,]\\d{3}\\s*đ)/.test(txt)){
+                            const key=norm(txt).slice(0,70);
+                            addCandidate(el,key,3);
+                          }
+                        }
+                      }
+                    }
+                  }
+                  if(candidates.length){
+                    candidates.sort((a,b)=>(a.priority-b.priority)||(Math.abs(a.yPos-b.yPos)>30?a.yPos-b.yPos:a.xPos-b.xPos));
+                    const pick=candidates[0];
+                    return {status:'pick',key:pick.key,x:pick.x,y:pick.y,count:candidates.length,url:cleanPath(location.href)};
+                  }
+                  const root=document.scrollingElement||document.documentElement;
+                  const scrollers=Array.from(document.querySelectorAll('body *'))
+                    .filter(e=>visible(e)&&e.scrollHeight-e.clientHeight>40&&e.clientHeight>120&&/(auto|scroll|overlay)/.test(getComputedStyle(e).overflowY))
+                    .sort((a,b)=>(b.clientWidth*b.clientHeight)-(a.clientWidth*a.clientHeight));
+                  const target=scrollers[0]||(root.scrollHeight-root.clientHeight>40?root:null);
+                  if(target&&target.scrollTop<target.scrollHeight-target.clientHeight-8){
+                    target.scrollTop=Math.min(target.scrollHeight-target.clientHeight,target.scrollTop+Math.max(220,target.clientHeight*0.65));
+                    return {status:'scrolled'};
+                  }
+                  return {status:'none'};
+                })();
+                """
+                webView.evaluateJavaScript(pickScript) { [weak self] result, _ in
+                    guard let self, self.sessionActive, self.automationEnabled,
+                          self.automationPhase == .browsingItems, self.browseStep == .onList else { return }
+                    let payload = result as? [String: Any] ?? [:]
+                    let status = payload["status"] as? String ?? "none"
+                    if status == "pick",
+                       let key = payload["key"] as? String,
+                       let x = payload["x"] as? Double,
+                       let y = payload["y"] as? Double,
+                       let window = webView.window,
+                       TPIOSAutoClickEngine.backendAvailable() {
+                        if let listURL = payload["url"] as? String, !listURL.isEmpty {
+                            self.browseListURL = listURL
+                        }
+                        let webPoint = CGPoint(x: x, y: y)
+                        guard webView.bounds.insetBy(dx: 1, dy: 1).contains(webPoint) else { return }
+                        let windowPoint = webView.convert(webPoint, to: window)
+                        self.browseVisitedKeys.insert(key)
+                        self.browseLastTapAt = Date()
+                        self.browseStep = .enteringDetail
+                        self.browseStepStartedAt = Date()
+                        webView.evaluateJavaScript("window.__tpiAutoTouchUntil = Date.now() + 1500")
+                        if self.dispatchSafeHIDTap(at: windowPoint, label: "Item Card") {
+                            self.appendLog("\(self.browseIsStoreTask ? "Gian hàng" : "Sản phẩm") #\(self.browseVisitedCount + 1)/\(self.browseTargetCount): đang mở")
+                        } else {
+                            self.browseStep = .onList
+                        }
+                    } else if status == "scrolled" {
+                        self.browseListScrollAttempts += 1
+                        if self.browseListScrollAttempts > 6 {
+                            self.attemptedTaskIndices.insert(index)
+                            self.automationPhase = .returning
+                            self.automationStartedAt = Date()
+                            self.returnBackHops = 0
+                            self.lastAutomationLogIndex = nil
+                        }
+                    } else {
+                        self.attemptedTaskIndices.insert(index)
+                        self.automationPhase = .returning
+                        self.automationStartedAt = Date()
+                        self.returnBackHops = 0
+                        self.lastAutomationLogIndex = nil
+                        self.appendLog("Không còn \(self.browseIsStoreTask ? "gian hàng" : "sản phẩm") mới (\(self.browseVisitedCount)/\(self.browseTargetCount)); quay về")
+                    }
+                }
+
+            case .enteringDetail:
+                let elapsed = browseStepStartedAt.map { Date().timeIntervalSince($0) } ?? 0
+                if elapsed < 1.5 { return }
+                let currentClean = sanitizedPageURL(webView.url) ?? ""
+                if !currentClean.isEmpty && currentClean != (browseListURL ?? "") {
+                    browseVisitedCount += 1
+                    browseStep = .onDetail
+                    browseStepStartedAt = Date()
+                    appendLog("Đã mở \(browseIsStoreTask ? "gian hàng" : "sản phẩm") \(browseVisitedCount)/\(browseTargetCount)")
+                } else if elapsed >= 9 {
+                    browseMissCount += 1
+                    if browseMissCount >= 3 {
+                        attemptedTaskIndices.insert(index)
+                        automationPhase = .returning
+                        automationStartedAt = Date()
+                        returnBackHops = 0
+                        lastAutomationLogIndex = nil
+                    } else {
+                        browseStep = .onList
+                    }
+                }
+
+            case .onDetail:
+                let elapsed = browseStepStartedAt.map { Date().timeIntervalSince($0) } ?? 0
+                if elapsed >= 2.8 || browseRewardReadySeen {
+                    browseStep = .returningToList
+                    browseStepStartedAt = Date()
+                    if webView.canGoBack {
+                        webView.goBack()
+                    } else if let window = webView.window, browseListURL == nil {
+                        _ = navigateBackNatively(in: window, window: window)
+                    } else if let listURL = browseListURL.flatMap(URL.init(string:)) {
+                        webView.load(URLRequest(url: listURL))
+                    } else if let window = webView.window, navigateBackNatively(in: window, window: window) {
+                        // Popped native container VC wrapping the detail WebView.
+                    } else {
+                        attemptedTaskIndices.insert(index)
+                        automationPhase = .returning
+                        automationStartedAt = Date()
+                        returnBackHops = 0
+                        lastAutomationLogIndex = nil
+                    }
+                }
+
+            case .returningToList:
+                let elapsed = browseStepStartedAt.map { Date().timeIntervalSince($0) } ?? 0
+                let currentClean = sanitizedPageURL(webView.url) ?? ""
+                if !currentClean.isEmpty && (currentClean == (browseListURL ?? "") || currentClean == missionsPageURL) {
+                    if currentClean == missionsPageURL {
+                        attemptedTaskIndices.insert(index)
+                        automationPhase = .returning
+                        automationStartedAt = Date()
+                        lastAutomationLogIndex = -4
+                        return
+                    }
+                    if browseRewardReadySeen || browseVisitedCount >= browseTargetCount {
+                        attemptedTaskIndices.insert(index)
+                        automationPhase = .returning
+                        automationStartedAt = Date()
+                        returnBackHops = 0
+                        lastAutomationLogIndex = nil
+                        appendLog("Đã xem \(browseVisitedCount)/\(browseTargetCount); quay về danh sách nhiệm vụ")
+                    } else {
+                        browseStep = .onList
+                        browseStepStartedAt = Date()
+                    }
+                } else if elapsed >= 10 {
+                    attemptedTaskIndices.insert(index)
+                    automationPhase = .returning
+                    automationStartedAt = Date()
+                    returnBackHops = 0
+                    lastAutomationLogIndex = nil
+                }
+            }
+
         case .returning:
             guard let started = automationStartedAt else { return }
             if lastAutomationLogIndex == -10 {
@@ -2230,26 +2916,25 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     appendLog("Phục hồi: gọi WebView Back; chờ danh sách nhiệm vụ")
                 } else if let listURL = missionsPageURL.flatMap(URL.init(string:)),
                           sanitizedPageURL(listURL) != nil {
-                    guard Date().timeIntervalSince(started) >= 25 else { return }
+                    guard Date().timeIntervalSince(started) >= 12 else { return }
                     webView.load(URLRequest(url: listURL))
                     lastAutomationLogIndex = -4
                     automationStartedAt = Date()
-                    appendLog("Phục hồi: không có Back sau 25 giây; tải lại URL danh sách đã xác nhận")
+                    appendLog("Phục hồi: không có Back; tải lại URL danh sách đã xác nhận")
                 } else {
                     abandonCurrentTaskAndContinue("Phục hồi thất bại: thiếu Back và URL danh sách")
                 }
                 return
             }
             if lastAutomationLogIndex == -8 {
-                guard Date().timeIntervalSince(started) >= 2 else { return }
+                guard Date().timeIntervalSince(started) >= 1.5 else { return }
                 lastAutomationLogIndex = -9
                 automationStartedAt = Date()
-                appendLog("Đã chờ hộp thoại OK đóng; chuẩn bị xác minh trạng thái nhận xu")
                 return
             }
             if lastAutomationLogIndex == -2 || lastAutomationLogIndex == -9 {
                 let checkingOK = lastAutomationLogIndex == -2
-                guard Date().timeIntervalSince(started) >= (checkingOK ? 3 : 2) else { return }
+                guard Date().timeIntervalSince(started) >= (checkingOK ? 2.2 : 1.5) else { return }
                 let title = taskNames[index]
                 let encoded = (try? JSONSerialization.data(withJSONObject: [title, checkingOK]))
                     .flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
@@ -2266,7 +2951,7 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                       let parent=target,context='';
                       for(let depth=0;parent&&depth<7;depth++,parent=parent.parentElement){
                         const value=norm(parent.innerText||parent.textContent);
-                        if(value.length<=300&&value.includes('xu')&&/\\d/.test(value)){context=value;break;}
+                        if(value.length<=300&&(value.includes('xu')||value.includes('chúc mừng')||value.includes('coin')||value.includes('congrat'))&&/\\d/.test(value)){context=value;break;}
                       }
                       if(context&&!targets.some(t=>t.target===target)){
                         const r=target.getBoundingClientRect();
@@ -2277,16 +2962,23 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                     if(targets.length>1)return {state:'ok_ambiguous'};
                   }
                   const titleOf=card=>norm(card.innerText||card.textContent)
-                    .replace(/\\b\\d+\\s*\\/\\s*\\d+\\b[\\s\\S]*$/,'')
-                    .replace(/\\b(làm ngay|thực hiện|đi ngay|xem ngay|bắt đầu|tham gia|tìm kiếm|nhận xu?)\\b/gi,' ')
+                    .replace(/(?:^|\\s)\\d+\\s*\\/\\s*\\d+(?:\\s|$)[\\s\\S]*$/,'')
+                    .replace(/(?:^|\\s)(?:làm ngay|thực hiện|đi ngay|xem ngay|bắt đầu|tham gia|tìm kiếm|nhận)(?=\\s|$)/gi,' ')
                     .replace(/\\s+/g,' ').trim();
                   const cards=Array.from(document.querySelectorAll('.mission-item-center'));
                   const card=cards.find(e=>titleOf(e)===norm(wanted)||titleOf(e).includes(norm(wanted))||norm(wanted).includes(titleOf(e)));
                   if(!card)return {state:'card_missing'};
-                  const cardText=norm(card.innerText||card.textContent);
-                  const claim=Array.from(card.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,a,button,[role="button"]'))
+                  let wrapper=card.closest('li.mission-item-wrapper')||card;
+                  if(wrapper===card){
+                    for(let d=0;d<4&&wrapper.parentElement;d++){
+                      if(wrapper.parentElement.querySelectorAll('.mission-item-center').length>1)break;
+                      wrapper=wrapper.parentElement;
+                    }
+                  }
+                  const wrapperText=norm(wrapper.innerText||wrapper.textContent);
+                  const claim=Array.from(wrapper.querySelectorAll('.mission-item-btn-claim,.mission-item-btn-go,a,button,[role="button"]'))
                     .some(e=>visible(e)&&(/^nhận(?: xu)?$/.test(norm(e.innerText||e.textContent||e.getAttribute('aria-label')||e.getAttribute('title')))||e.matches('.mission-item-btn-claim')));
-                  const completed=/đã hoàn thành|đã nhận|nhận thành công|completed|claimed/.test(cardText);
+                  const completed=/(?:^|\\s)(?:đã )?hoàn thành(?:\\s|$)|đã nhận|nhận thành công|completed|claimed/.test(wrapperText);
                   return {state:claim?'still_claimable':(completed?'completed':'unverified')};
                 })();
                 """
@@ -2298,21 +2990,18 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                        let window=webView.window, TPIOSAutoClickEngine.backendAvailable() {
                         let point=CGPoint(x:x,y:y)
                         guard webView.bounds.insetBy(dx:1,dy:1).contains(point) else {
-                            self.appendLog("Nút OK nhận xu nằm ngoài WebView; chưa chạm")
                             self.lastAutomationLogIndex = -9
                             self.automationStartedAt = Date()
                             return
                         }
                         let windowPoint=webView.convert(point,to:window)
                         guard window.bounds.insetBy(dx:1,dy:1).contains(windowPoint) else {
-                            self.appendLog("Nút OK nhận xu nằm ngoài cửa sổ; chưa chạm")
                             self.lastAutomationLogIndex = -9
                             self.automationStartedAt = Date()
                             return
                         }
                         webView.evaluateJavaScript("window.__tpiAutoTouchUntil = Date.now() + 1500")
                         guard TPIOSAutoClickEngine.shared.dispatchTouch(at:windowPoint,down:true) else {
-                            self.appendLog("HID DOWN lỗi khi chạm OK nhận xu")
                             self.lastAutomationLogIndex = -9
                             self.automationStartedAt = Date()
                             return
@@ -2323,76 +3012,100 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                             guard released else {
                                 self.appendLog("HID UP lỗi khi chạm OK nhận xu; đã dừng tự động")
                                 self.automationEnabled=false
-                                self.automationPhase = .selecting
+                                self.resetAutomationPosition()
                                 return
                             }
                             self.lastAutomationLogIndex = -8
                             self.automationStartedAt = Date()
-                            self.appendLog("Đã chạm HID nút OK trong hộp thoại nhận xu: " + title)
+                            self.appendLog("Đã chạm HID nút OK nhận xu: " + title)
                         }
                         return
                     }
                     if state == "completed" {
                         if self.completedTasks.indices.contains(index) { self.completedTasks[index] = true }
+                        self.attemptedTaskIndices.insert(index)
                         self.saveObservedTasks()
                         self.appendLog("Lazada hiển thị trạng thái hoàn thành rõ ràng trên thẻ nhiệm vụ: " + title)
+                    } else if state == "still_claimable" {
+                        self.appendLog("Chưa xác nhận được nhận xu (still_claimable): " + title)
                     } else {
-                        self.claimRetryBlockedTitles.insert(self.normalizedTaskText(title).lowercased())
+                        self.claimRetryBlockedTitles.insert(self.foldVietnamese(self.normalizedTaskText(title)))
                         self.attemptedTaskIndices.insert(index)
-                        self.appendLog("Chưa xác nhận được nhận xu (" + state + "); không đánh dấu hoàn thành: " + title)
+                        self.appendLog("Chưa xác nhận được nhận xu (" + state + "): " + title)
                     }
                     self.automationScanCursor = (index + 1) % max(1, self.taskNames.count)
-                    self.automationTaskIndex = nil
-                    self.automationStartedAt = nil
-                    self.automationPhase = .selecting
+                    self.resetAutomationPosition()
                     self.lastAutomationLogIndex = nil
                     self.lastClaimScanSignature = nil
                 }
                 return
             }
             if lastAutomationLogIndex == -4 {
-                guard pageURL == missionsPageURL else {
-                    let elapsed = Date().timeIntervalSince(started)
-                    if elapsed >= 12, recoveryNavigationAttempts < 1,
-                       let listURL = missionsPageURL.flatMap(URL.init(string:)),
-                       sanitizedPageURL(listURL) != nil {
-                        recoveryNavigationAttempts += 1
-                        webView.load(URLRequest(url: listURL))
-                        automationStartedAt = Date()
-                        appendLog("Phục hồi: Back chưa về danh sách; thử tải lại URL danh sách một lần")
-                    } else if elapsed >= 25 {
-                        abandonCurrentTaskAndContinue("Phục hồi: không xác nhận được danh sách sau timeout")
+                let elapsed = Date().timeIntervalSince(started)
+                webView.evaluateJavaScript("({hasMissions: Array.from(document.querySelectorAll('.mission-item-center')).some(e => { const r=e.getBoundingClientRect(); return r.width>0 && r.height>0 && r.bottom>0 && r.top<innerHeight; }), hasCheckIn: !!(document.querySelector('#lazcoins-check-in-button') || (/điểm danh/i.test(document.body?.innerText||'') && /kiếm thêm/i.test(document.body?.innerText||'')))})") { [weak self] result, _ in
+                    guard let self, self.sessionActive, self.automationEnabled else { return }
+                    let info = result as? [String: Any] ?? [:]
+                    let hasMissions = info["hasMissions"] as? Bool ?? false
+                    let hasCheckIn = info["hasCheckIn"] as? Bool ?? false
+                    if hasMissions {
+                        self.resetAutomationPosition()
+                        self.lastAutomationLogIndex = nil
+                        self.lastClaimScanSignature = nil
+                        self.appendLog("Đã xác nhận danh sách nhiệm vụ trở lại; quét nút Nhận trước")
+                        return
                     }
-                    return
-                }
-                webView.evaluateJavaScript("Array.from(document.querySelectorAll('.mission-item-center')).some(e => { const r=e.getBoundingClientRect(); return r.width>0 && r.height>0 && r.bottom>0 && r.top<innerHeight; })") { [weak self] result, _ in
-                    guard let self, self.sessionActive, self.automationEnabled,
-                          (result as? Bool) == true else { return }
-                    self.automationTaskIndex = nil
-                    self.automationStartedAt = nil
-                    self.automationEnteredTaskPage = false
-                    self.automationPhase = .selecting
-                    self.lastAutomationLogIndex = nil
-                    self.lastClaimScanSignature = nil
-                    self.appendLog("Đã xác nhận danh sách nhiệm vụ trở lại; quét nút Nhận trước")
+                    if hasCheckIn {
+                        // Returned to Xu page with the "Nhiệm vụ hôm nay" modal closed — re-open Kiếm thêm!
+                        self.resetAutomationPosition()
+                        self.lastAutomationLogIndex = nil
+                        self.lastClaimScanSignature = nil
+                        self.lastMissionEntryTapURL = nil
+                        self.missionEntryTapAttempts = 0
+                        self.missionEntryTapFailureLogged = false
+                        self.missionEntryNotBefore = Date().addingTimeInterval(0.8)
+                        self.appendLog("Đã về trang Xu; mở lại Kiếm thêm để nhận thưởng")
+                        return
+                    }
+                    if elapsed >= 2.8 && self.returnBackHops < 3 {
+                        self.returnBackHops += 1
+                        self.automationStartedAt = Date()
+                        if webView.canGoBack {
+                            webView.goBack()
+                        } else if let window = webView.window {
+                            _ = self.navigateBackNatively(in: window, window: window)
+                        }
+                    } else if elapsed >= 10, self.recoveryNavigationAttempts < 1,
+                              let listURL = self.missionsPageURL.flatMap(URL.init(string:)),
+                              self.sanitizedPageURL(listURL) != nil {
+                        self.recoveryNavigationAttempts += 1
+                        webView.load(URLRequest(url: listURL))
+                        self.automationStartedAt = Date()
+                        self.appendLog("Phục hồi: Back chưa về danh sách; tải lại URL danh sách")
+                    } else if elapsed >= 22 {
+                        self.abandonCurrentTaskAndContinue("Phục hồi: không xác nhận được danh sách sau timeout")
+                    }
                 }
                 return
             }
-            guard Date().timeIntervalSince(started) >= 2 else { return }
+            guard Date().timeIntervalSince(started) >= 1.2 else { return }
             guard automationEnteredTaskPage else {
                 attemptedTaskIndices.insert(index)
-                automationTaskIndex = nil
-                automationStartedAt = nil
-                automationPhase = .selecting
+                resetAutomationPosition()
                 lastAutomationLogIndex = nil
-                appendLog("Chặn điều hướng Back: chưa xác nhận đã mở trang chi tiết nhiệm vụ")
+                appendLog("Chặn điều hướng Back: chưa xác nhận đã mở trang nhiệm vụ")
                 return
             }
             if webView.canGoBack {
                 lastAutomationLogIndex = -4
+                returnBackHops = 1
                 webView.goBack()
                 automationStartedAt = Date()
                 appendLog("Đã điều hướng WebView về danh sách; chờ xác nhận")
+            } else if let window = webView.window, navigateBackNatively(in: window, window: window) {
+                lastAutomationLogIndex = -4
+                returnBackHops = 1
+                automationStartedAt = Date()
+                appendLog("Đã quay lại màn hình trước bằng điều hướng native; chờ xác nhận")
             } else if let listURL = missionsPageURL.flatMap(URL.init(string:)) {
                 lastAutomationLogIndex = -4
                 webView.load(URLRequest(url: listURL))
@@ -2405,13 +3118,11 @@ final class TPIOSCaoXu: UIView, UIGestureRecognizerDelegate {
                 }
                 return
             }
-            lastAutomationLogIndex = -4
-            automationStartedAt = Date()
         }
     }
 
     private func secondsRequired(in text: String) -> TimeInterval? {
-        let pattern = #"(?i)(\d{1,3})\s*(giây|giây nữa|seconds?|s)\b"#
+        let pattern = #"(?i)(\d{1,3})\s*(?:giây|giây nữa|seconds?|s)(?!\p{L})"#
         guard let range = text.range(of: pattern, options: .regularExpression) else { return nil }
         let digits = text[range].prefix { $0.isNumber }
         return TimeInterval(digits)
